@@ -171,4 +171,14 @@ if(stage===5){el('h1','Проектът е спасен!',root);el('p','Възс
 const t=tasks[stage];el('h1',names[stage],root);el('p',t.story,root);const box=el('div','',root);box.className='terminal';const hint=el('details','',box);el('summary','Справка от сервиза',hint);el('p',t.tip,hint);const selects=t.rows.map((row,i)=>{const wrap=el('div','',box);wrap.className='taskrow';const l=el('label',row[0],wrap);const s=el('select','',wrap);s.id='rescue-'+i;l.htmlFor=s.id;const blank=el('option','Избери…',s);blank.value='';row[1].forEach((v,j)=>{const o=el('option',v,s);o.value=j});s.value=answers[stage]?.[i]??'';return s});const f=el('p','',box);f.setAttribute('aria-live','polite');f.className='feedback';btn('Провери решението',box,()=>{answers[stage]=selects.map(s=>s.value);const correct=t.rows.every((row,i)=>selects[i].value===String(row[2]));if(!correct){f.textContent='Не всички отговори са верни. '+t.tip;return}unlocked=Math.max(unlocked,stage+1);f.textContent='Мисията е изпълнена!';f.className='feedback good';if(!box.querySelector('.next-rescue')){const b=btn('Следваща мисия →',box,()=>{stage++;draw()});b.className='primary next-rescue'} }).className='primary';
 }draw();
 };render()})();
+</script><style>
+body.lesson-focus > header,body.lesson-focus .shell > aside{display:none!important}
+body.lesson-focus .shell{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+body.lesson-focus #main{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:0!important}
+body.lesson-focus .rescue{min-height:100dvh;border-radius:0;box-sizing:border-box}
+body.lesson-focus .mission-shell{margin:0;border-radius:0;min-height:100dvh;box-sizing:border-box}
+.focus-tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:10px 16px;background:#101827;color:white}
+.focus-tools button,.focus-tools a{font:inherit;color:white;background:#23334c;border:1px solid #7186a4;border-radius:8px;padding:8px 12px;text-decoration:none;cursor:pointer}
+</style><script>
+(()=>{const previous=render;render=function(){previous();const main=document.getElementById('main');const active=!!main.querySelector('.rescue,.mission-shell');document.body.classList.toggle('lesson-focus',active);if(!active)return;const tools=document.createElement('div');tools.className='focus-tools';const back=document.createElement('a');back.href='#home';back.textContent='← Към каталога';tools.append(back);const full=document.createElement('button');full.type='button';full.textContent='⛶ Цял екран';full.onclick=async()=>{try{if(document.fullscreenElement){await document.exitFullscreen()}else{await document.documentElement.requestFullscreen()}}catch(e){full.textContent='Използвай F11 за цял екран'}};tools.append(full);main.prepend(tools);};render()})();
 </script></html>
