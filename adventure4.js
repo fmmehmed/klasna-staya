@@ -18,12 +18,49 @@
     const [type, instruction, values] = task;
     make(host, 'h3', instruction);
     const answers = make(host, 'div', '', 'quest-answers');
+    if (type === 'branch') {
+      const [conditions, actions, correct, tests] = values;
+      const fields = [conditions, actions, actions].map((options, i) => {
+        const row = make(answers, 'label', ['Условие', 'При истина', 'При лъжа'][i]);
+        const select = make(row, 'select');
+        make(select, 'option', 'Избери').value = '';
+        options.forEach(([label], n) => { make(select, 'option', label).value = String(n); });
+        return select;
+      });
+      const results = make(answers, 'ul');
+      results.setAttribute('aria-live', 'polite');
+      let tested = false;
+      const selected = () => fields.map(field => field.value === '' ? -1 : Number(field.value));
+      button(answers, 'Пусни тестовете', () => {
+        results.replaceChildren();
+        const [condition, yes, no] = selected();
+        if ([condition, yes, no].includes(-1)) {
+          make(results, 'li', 'Попълни и трите полета.');
+          return;
+        }
+        tested = true;
+        tests.forEach(([description, input, expected]) => {
+          const [label, operator, boundary] = conditions[condition];
+          const passes = operator === '>' ? input > boundary :
+            operator === '<' ? input < boundary : input === boundary;
+          const action = actions[passes ? yes : no][0];
+          make(results, 'li', description + ' · вход ' + input + ' · ' + label + ' е ' +
+            (passes ? 'истина' : 'лъжа') + ' · ' + action +
+            (action === expected ? ' ✓' : ' · очакваме „' + expected + '“'));
+        });
+      });
+      fields.forEach(field => field.addEventListener('change', () => {
+        tested = false;
+        results.replaceChildren();
+      }));
+      return () => tested && selected().every((value, i) => value === correct[i]);
+    }
     if (type === 'route') {
-      const [target, commands, moves] = values;
+      const [target, commands, moves, icon = '🚀'] = values;
       let position = 0;
       let used = 0;
       const track = make(answers, 'div', '', 'quest-track');
-      const marker = make(track, 'span', '🚀');
+      const marker = make(track, 'span', icon);
       marker.setAttribute('aria-hidden', 'true');
       const status = make(answers, 'p');
       status.setAttribute('role', 'status');
