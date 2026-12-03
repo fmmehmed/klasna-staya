@@ -18,6 +18,22 @@
     const [type, instruction, values] = task;
     make(host, 'h3', instruction);
     const answers = make(host, 'div', '', 'quest-answers');
+    if (type === 'chart') {
+      const [unit, rows, questions] = values;
+      const chart = make(answers, 'figure', '', 'quest-chart');
+      const maximum = Math.max(...rows.map(([, value]) => value));
+      rows.forEach(([label, value]) => {
+        const row = make(chart, 'div', '', 'quest-chart-row');
+        make(row, 'span', label);
+        const bar = make(row, 'meter');
+        bar.min = 0;
+        bar.max = maximum;
+        bar.value = value;
+        bar.setAttribute('aria-hidden', 'true');
+        make(row, 'span', value + ' ' + unit);
+      });
+      return activity(answers, questions, index);
+    }
     if (type === 'trace') {
       const [variable, start, events, expected] = values;
       let position = 0;
