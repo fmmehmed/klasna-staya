@@ -1,0 +1,189 @@
+(() => {
+  const previous = render;
+  const make = (parent, tag, text, className) => {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    parent.append(node);
+    return node;
+  };
+  function button(parent, text, action) {
+    const node = make(parent, 'button', text, 'choice');
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function activity(host, task, index) {
+    const [type, instruction, values] = task;
+    make(host, 'h3', instruction);
+    const answers = make(host, 'div', '', 'quest-answers');
+    if (type === 'route') {
+      const [target, commands, moves] = values;
+      let position = 0;
+      let used = 0;
+      const track = make(answers, 'div', '', 'quest-track');
+      const marker = make(track, 'span', '🚀');
+      marker.setAttribute('aria-hidden', 'true');
+      const status = make(answers, 'p');
+      status.setAttribute('role', 'status');
+      const draw = () => {
+        marker.style.left = (position / 60 * 100) + '%';
+        status.textContent = 'Позиция ' + position + ' · цел ' + target +
+          ' · използвани команди ' + used + ' от ' + moves;
+      };
+      commands.forEach(command => button(answers, 'Премести с ' + command, () => {
+        if (used >= moves || position + command < 0 || position + command > 60) return;
+        position += command;
+        used++;
+        draw();
+      }));
+      button(answers, 'Върни куриера на старта', () => { position = used = 0; draw(); });
+      draw();
+      return () => position === target && used === moves;
+    }
+    if (type === 'order') {
+      let queue = [];
+      const draw = () => {
+        answers.replaceChildren();
+        const list = make(answers, 'ol');
+        queue.forEach(i => make(list, 'li', values[i]));
+        [...values.keys()].reverse().forEach(i => {
+          if (!queue.includes(i)) button(answers, values[i], () => { queue.push(i); draw(); });
+        });
+        if (queue.length) button(answers, 'Върни последната стъпка', () => { queue.pop(); draw(); });
+      };
+      draw();
+      return () => queue.length === values.length && queue.every((i, k) => i === k);
+    }
+    if (type === 'select') {
+      const fields = values.map(([label, correct, ...others], i) => {
+        const row = make(answers, 'label', label);
+        const input = make(row, 'select');
+        make(input, 'option', 'Избери отговор').value = '';
+        const options = [correct, ...others];
+        const offset = (index + i + 1) % options.length;
+        [...options.slice(offset), ...options.slice(0, offset)].forEach(value => {
+          make(input, 'option', value).value = value;
+        });
+        return [input, correct];
+      });
+      return () => fields.every(([input, correct]) => input.value === correct);
+    }
+    if (type === 'kit') {
+      const fields = values.map(([label, correct]) => {
+        const row = make(answers, 'label');
+        const input = make(row, 'input');
+        input.type = 'checkbox';
+        make(row, 'span', label);
+        return [input, correct];
+      });
+      return () => fields.every(([input, correct]) => input.checked === Boolean(correct));
+    }
+    const fields = values.map(([label, correct]) => {
+      const row = make(answers, 'label', label);
+      const input = make(row, 'input');
+      input.type = 'text';
+      input.inputMode = /^-?\d+$/.test(correct) ? 'numeric' : 'text';
+      input.autocomplete = 'off';
+      return [input, correct];
+    });
+    const normalize = value => String(value).trim().toLocaleLowerCase('bg').replace(/\s+/g, ' ');
+    return () => fields.every(([input, correct]) => normalize(input.value) === normalize(correct));
+  }
+
+  render = function () {
+    previous();
+    const id = Number(location.hash.match(/^#resource-4-(\d+)$/)?.[1]);
+    const mission = grade4Adventures[id];
+    if (!mission) return;
+    const topic = resourceBank[4].find(t => t.id === id);
+    const main = document.getElementById('main');
+    const old = main.querySelector('.resource-adventure,.castle');
+    const optional = main.querySelector('.optional-practice');
+    if (!old || !optional) return;
+    const [title, icon, intro, ending, stages] = mission;
+    const root = document.createElement('section');
+    root.className = 'quest4';
+    old.replaceWith(root);
+    const key = 'klasna-staya/adventure4/v1/' + id;
+    let done = 0;
+    try {
+      const value = Number(localStorage.getItem(key));
+      if (Number.isInteger(value) && value >= 0 && value <= stages.length) done = value;
+    } catch {}
+    const hero = make(root, 'header', '', 'quest-hero');
+    const visual = make(hero, 'span', icon, 'quest-visual');
+    visual.setAttribute('aria-hidden', 'true');
+    const heading = make(hero, 'div');
+    make(heading, 'p', '4. клас · ' + topic.title);
+    make(heading, 'h1', title);
+    make(heading, 'p', intro);
+    const layout = make(root, 'div', '', 'quest-layout');
+    const panel = make(layout, 'section', '', 'quest-panel');
+    const journal = make(layout, 'aside', '', 'quest-journal');
+    make(journal, 'h2', 'Дневник на мисията');
+    const progress = make(journal, 'progress');
+    progress.max = stages.length;
+    progress.setAttribute('aria-label', 'Завършени етапи');
+    const count = make(journal, 'p');
+    const list = make(journal, 'ol');
+    make(journal, 'p', 'Дневникът се пази в този браузър.');
+    root.append(optional);
+
+    function draw(index, moveFocus = false) {
+      progress.value = done;
+      count.textContent = done + ' от ' + stages.length + ' етапа';
+      list.replaceChildren();
+      stages.forEach(([name], i) => {
+        const entry = make(list, 'li');
+        const tab = button(entry, (i < done ? '✓ ' : '') + name, () => draw(i, true));
+        tab.disabled = i > done;
+        if (index === i) tab.setAttribute('aria-current', 'step');
+      });
+      if (done === stages.length) button(list.appendChild(document.createElement('li')), 'Финал', () => draw(stages.length, true));
+      panel.replaceChildren();
+      const stage = stages[index];
+      const label = make(panel, 'h2', stage ? stage[0] : 'Мисията е изпълнена!');
+      label.tabIndex = -1;
+      if (moveFocus) label.focus();
+      if (!stage) {
+        make(panel, 'p', ending);
+        const link = make(panel, 'a', 'Към уроците за 4. клас');
+        link.href = '#4';
+        return;
+      }
+      const [, theory, ...tasks] = stage;
+      make(panel, 'p', theory, 'quest-theory');
+      const form = make(panel, 'form');
+      const checks = tasks.map((task, i) => activity(form, task, i + index));
+      const submit = make(form, 'button', 'Провери решението', 'action');
+      const feedback = make(panel, 'p');
+      feedback.setAttribute('role', 'status');
+      if (index < done) {
+        button(panel, 'Продължи', () => draw(index + 1, true));
+      }
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const firstWrong = checks.findIndex(check => !check());
+        if (firstWrong >= 0) {
+          feedback.textContent = 'Прегледай задача ' + (firstWrong + 1) + ' от този етап. Използвай примера в обяснението.';
+          return;
+        }
+        if (index === done) {
+          done++;
+          try { localStorage.setItem(key, String(done)); } catch {}
+          draw(index, false);
+          panel.querySelector('[role=status]').textContent = 'Етапът е успешно проверен.';
+          panel.querySelector('button:last-child').focus();
+        } else {
+          feedback.textContent = 'Вярно решение.';
+        }
+      });
+      submit.type = 'submit';
+    }
+
+    draw(done);
+  };
+  render();
+})();
