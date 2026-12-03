@@ -261,12 +261,13 @@
     previous();
     const main = document.getElementById('main');
     main.classList.remove('quest-expanded');
-    const route = location.hash.match(/^#resource-(4|10)-(\d+)$/);
+    const route = location.hash.match(/^#resource-(4|9|10)-(\d+)$/);
     const software = location.hash.match(/^#software10-(\d+)$/);
     if (!route && !software) return;
     const grade = route?.[1] ?? '10';
     const id = Number(route?.[2] ?? software[1]);
-    const mission = (software ? software10Adventures : grade === '4' ? grade4Adventures : grade10Adventures)[id];
+    const adventures = { 4: grade4Adventures, 9: grade9Adventures, 10: grade10Adventures };
+    const mission = (software ? software10Adventures : adventures[grade])[id];
     if (!mission) return;
     const originalHero = main.querySelector('.hero');
     const topicTitle = software ? originalHero?.querySelector('h1')?.textContent : resourceBank[grade].find(t => t.id === id)?.title;
@@ -298,7 +299,7 @@
       };
     }
     const key = (software ? 'klasna-staya/software10/v1/' :
-      grade === '4' ? 'klasna-staya/adventure4/v1/' : 'klasna-staya/adventure10/v1/') + id;
+      'klasna-staya/adventure' + grade + '/v1/') + id;
     let done = 0;
     try {
       const value = Number(localStorage.getItem(key));
