@@ -240,10 +240,13 @@
     previous();
     const main = document.getElementById('main');
     main.classList.remove('quest-expanded');
-    const id = Number(location.hash.match(/^#resource-4-(\d+)$/)?.[1]);
-    const mission = grade4Adventures[id];
+    const route = location.hash.match(/^#resource-(4|10)-(\d+)$/);
+    if (!route) return;
+    const [, grade, lesson] = route;
+    const id = Number(lesson);
+    const mission = (grade === '4' ? grade4Adventures : grade10Adventures)[id];
     if (!mission) return;
-    const topic = resourceBank[4].find(t => t.id === id);
+    const topic = resourceBank[grade].find(t => t.id === id);
     const old = main.querySelector('.resource-adventure,.castle');
     const optional = main.querySelector('.optional-practice');
     if (!old || !optional) return;
@@ -261,7 +264,7 @@
         if (expanded) main.scrollTop = 0;
       };
     }
-    const key = 'klasna-staya/adventure4/v1/' + id;
+    const key = (grade === '4' ? 'klasna-staya/adventure4/v1/' : 'klasna-staya/adventure10/v1/') + id;
     let done = 0;
     try {
       const value = Number(localStorage.getItem(key));
@@ -271,7 +274,7 @@
     const visual = make(hero, 'span', icon, 'quest-visual');
     visual.setAttribute('aria-hidden', 'true');
     const heading = make(hero, 'div');
-    make(heading, 'p', '4. клас · ' + topic.title);
+    make(heading, 'p', grade + '. клас · ' + topic.title);
     make(heading, 'h1', title);
     make(heading, 'p', intro);
     const layout = make(root, 'div', '', 'quest-layout');
@@ -287,7 +290,7 @@
     root.append(optional);
 
     const nextTopic = [...main.querySelectorAll('a[href]')].find(
-      link => link.getAttribute('href') === '#resource-4-' + (id + 1)
+      link => link.getAttribute('href') === '#resource-' + grade + '-' + (id + 1)
     );
 
     function drawJournal(index) {
@@ -313,8 +316,8 @@
       if (moveFocus) label.focus();
       if (!stage) {
         make(panel, 'p', ending);
-        const link = make(panel, 'a', 'Към уроците за 4. клас');
-        link.href = '#4';
+        const link = make(panel, 'a', 'Към уроците за ' + grade + '. клас');
+        link.href = '#' + grade;
         return;
       }
       const [, theory, ...tasks] = stage;
