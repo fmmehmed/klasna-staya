@@ -35,3 +35,7 @@
 }
 .quest-track span { position: absolute; transform: translate(-50%, -40%); transition: left .3s ease; }
 @media (prefers-reduced-motion: reduce) { .quest-track span { transition: none; } }
+body.lesson-focus #main.quest-expanded {
+  position: fixed; inset: 0; z-index: 100; overflow: auto;
+  overscroll-behavior: contain; background-color: #101827;
+}

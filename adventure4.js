@@ -92,13 +92,20 @@
     return () => fields.every(([input, correct]) => normalize(input.value) === normalize(correct));
   }
 
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      document.querySelector('#main.quest-expanded .focus-tools button')?.click();
+    }
+  });
+
   render = function () {
     previous();
+    const main = document.getElementById('main');
+    main.classList.remove('quest-expanded');
     const id = Number(location.hash.match(/^#resource-4-(\d+)$/)?.[1]);
     const mission = grade4Adventures[id];
     if (!mission) return;
     const topic = resourceBank[4].find(t => t.id === id);
-    const main = document.getElementById('main');
     const old = main.querySelector('.resource-adventure,.castle');
     const optional = main.querySelector('.optional-practice');
     if (!old || !optional) return;
@@ -106,6 +113,16 @@
     const root = document.createElement('section');
     root.className = 'quest4';
     old.replaceWith(root);
+    const fullscreen = main.querySelector('.focus-tools button');
+    if (fullscreen) {
+      fullscreen.setAttribute('aria-pressed', 'false');
+      fullscreen.onclick = () => {
+        const expanded = main.classList.toggle('quest-expanded');
+        fullscreen.textContent = expanded ? 'Изход от цял екран' : '⛶ Цял екран';
+        fullscreen.setAttribute('aria-pressed', String(expanded));
+        if (expanded) main.scrollTop = 0;
+      };
+    }
     const key = 'klasna-staya/adventure4/v1/' + id;
     let done = 0;
     try {
