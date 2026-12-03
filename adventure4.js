@@ -18,6 +18,38 @@
     const [type, instruction, values] = task;
     make(host, 'h3', instruction);
     const answers = make(host, 'div', '', 'quest-answers');
+    if (type === 'switches') {
+      const [labels, configurations, rule] = values;
+      let round = 0;
+      const scenario = make(answers, 'p');
+      const controls = labels.map(label => {
+        const row = make(answers, 'label');
+        const input = make(row, 'input');
+        input.type = 'checkbox';
+        make(row, 'span', label);
+        return input;
+      });
+      const status = make(answers, 'p');
+      status.setAttribute('role', 'status');
+      const run = button(answers, 'Изпробвай настройката', () => {
+        const state = controls.map(input => input.checked);
+        if (!configurations[round][1](state)) {
+          status.textContent = 'Резултат: ' + rule(state) + '. Сравни с указанието и настрой отново.';
+          return;
+        }
+        round++;
+        status.textContent = 'Резултат: ' + rule(state) + ' · успешен опит ' + round + ' от ' + configurations.length;
+        if (round === configurations.length) {
+          scenario.textContent = 'Всички настройки са проверени.';
+          controls.forEach(input => { input.disabled = true; });
+          run.disabled = true;
+        } else {
+          scenario.textContent = configurations[round][0];
+        }
+      });
+      scenario.textContent = configurations[0][0];
+      return () => round === configurations.length;
+    }
     if (type === 'roll') {
       const [minimum, maximum, rounds, asked] = values;
       const rolls = [];
