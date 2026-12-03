@@ -263,18 +263,20 @@
     main.classList.remove('quest-expanded');
     const route = location.hash.match(/^#resource-(4|9|10)-(\d+)$/);
     const software = location.hash.match(/^#software10-(\d+)$/);
-    if (!route && !software) return;
-    const grade = route?.[1] ?? '10';
-    const id = Number(route?.[2] ?? software[1]);
+    const csharp = location.hash.match(/^#csharp-topic-(\d+)$/);
+    if (!route && !software && !csharp) return;
+    const professional = software || csharp;
+    const grade = route?.[1] ?? (csharp ? '9' : '10');
+    const id = Number(route?.[2] ?? professional[1]);
     const adventures = { 4: grade4Adventures, 9: grade9Adventures, 10: grade10Adventures };
-    const mission = (software ? software10Adventures : adventures[grade])[id];
+    const mission = (software ? software10Adventures : csharp ? csharpAdventures : adventures[grade])[id];
     if (!mission) return;
     const originalHero = main.querySelector('.hero');
-    const topicTitle = software ? originalHero?.querySelector('h1')?.textContent : resourceBank[grade].find(t => t.id === id)?.title;
-    const old = main.querySelector(software ? '.adventure-shell' : '.resource-adventure,.castle');
+    const topicTitle = professional ? originalHero?.querySelector('h1')?.textContent : resourceBank[grade].find(t => t.id === id)?.title;
+    const old = main.querySelector(professional ? '.adventure-shell' : '.resource-adventure,.castle');
     if (!topicTitle || !old) return;
     let optional = main.querySelector('.optional-practice');
-    if (software) {
+    if (professional) {
       optional = document.createElement('details');
       optional.className = 'topic-content optional-practice';
       make(optional, 'summary', 'Материали и практика във Visual Studio (по желание)');
@@ -284,7 +286,18 @@
       originalHero.remove();
     }
     if (!optional) return;
-    const [title, icon, intro, ending, stages] = mission;
+    const [title, icon, intro, ending, missionStages] = mission;
+    const source = csharp && optional.querySelector('#cs-download')?.closest('.topic-content');
+    const output = csharp && optional.querySelector('.topic-solutions pre');
+    const stages = source && output ? [...missionStages, [
+      'Проверка с конзолен пример',
+      source.querySelector('p').textContent,
+      ['code', 'Проследи програмата.', [source.querySelector('code').textContent,
+        ['text', 'Въведи очаквания изход. Можеш да разделиш редовете с интервал.', [
+          ['Изход', output.textContent]
+        ]]
+      ]]
+    ]] : missionStages;
     const root = document.createElement('section');
     root.className = 'quest4';
     old.replaceWith(root);
@@ -298,7 +311,7 @@
         if (expanded) main.scrollTop = 0;
       };
     }
-    const key = (software ? 'klasna-staya/software10/v1/' :
+    const key = (software ? 'klasna-staya/software10/v1/' : csharp ? 'klasna-staya/csharp/v1/' :
       'klasna-staya/adventure' + grade + '/v1/') + id;
     let done = 0;
     try {
@@ -325,7 +338,7 @@
     root.append(optional);
 
     const nextTopic = [...main.querySelectorAll('a[href]')].find(
-      link => link.getAttribute('href') === (software ? '#software10-' : '#resource-' + grade + '-') + (id + 1)
+      link => link.getAttribute('href') === (software ? '#software10-' : csharp ? '#csharp-topic-' : '#resource-' + grade + '-') + (id + 1)
     );
 
     function drawJournal(index) {
@@ -351,8 +364,8 @@
       if (moveFocus) label.focus();
       if (!stage) {
         make(panel, 'p', ending);
-        const link = make(panel, 'a', software ? 'Към темите по разработка на софтуер' : 'Към уроците за ' + grade + '. клас');
-        link.href = software ? '#software10' : '#' + grade;
+        const link = make(panel, 'a', software ? 'Към темите по разработка на софтуер' : csharp ? 'Към темите по C#' : 'Към уроците за ' + grade + '. клас');
+        link.href = software ? '#software10' : csharp ? '#csharp' : '#' + grade;
         return;
       }
       const [, theory, ...tasks] = stage;
