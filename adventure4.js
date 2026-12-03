@@ -231,8 +231,13 @@
     make(journal, 'p', 'Дневникът се пази в този браузър.');
     root.append(optional);
 
-    function draw(index, moveFocus = false) {
+    const nextTopic = [...main.querySelectorAll('a[href]')].find(
+      link => link.getAttribute('href') === '#resource-4-' + (id + 1)
+    );
+
+    function drawJournal(index) {
       progress.value = done;
+      if (nextTopic) nextTopic.hidden = done < stages.length;
       count.textContent = done + ' от ' + stages.length + ' етапа';
       list.replaceChildren();
       stages.forEach(([name], i) => {
@@ -242,6 +247,10 @@
         if (index === i) tab.setAttribute('aria-current', 'step');
       });
       if (done === stages.length) button(list.appendChild(document.createElement('li')), 'Финал', () => draw(stages.length, true));
+    }
+
+    function draw(index, moveFocus = false) {
+      drawJournal(index);
       panel.replaceChildren();
       const stage = stages[index];
       const label = make(panel, 'h2', stage ? stage[0] : 'Мисията е изпълнена!');
@@ -255,30 +264,31 @@
       }
       const [, theory, ...tasks] = stage;
       make(panel, 'p', theory, 'quest-theory');
+      if (index < done) {
+        make(panel, 'p', 'Етапът е успешно проверен.');
+        button(panel, 'Продължи', () => draw(index + 1, true));
+        return;
+      }
       const form = make(panel, 'form');
       const checks = tasks.map((task, i) => activity(form, task, i + index));
       const submit = make(form, 'button', 'Провери решението', 'action');
       const feedback = make(panel, 'p');
       feedback.setAttribute('role', 'status');
-      if (index < done) {
-        button(panel, 'Продължи', () => draw(index + 1, true));
-      }
       form.addEventListener('submit', event => {
         event.preventDefault();
+        if (index !== done) return;
         const firstWrong = checks.findIndex(check => !check());
         if (firstWrong >= 0) {
           feedback.textContent = 'Прегледай задача ' + (firstWrong + 1) + ' от този етап. Използвай примера в обяснението.';
           return;
         }
-        if (index === done) {
-          done++;
-          try { localStorage.setItem(key, String(done)); } catch {}
-          draw(index, false);
-          panel.querySelector('[role=status]').textContent = 'Етапът е успешно проверен.';
-          panel.querySelector('button:last-child').focus();
-        } else {
-          feedback.textContent = 'Вярно решение.';
-        }
+        done++;
+        try { localStorage.setItem(key, String(done)); } catch {}
+        drawJournal(index);
+        form.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
+        submit.hidden = true;
+        feedback.textContent = 'Етапът е успешно проверен.';
+        button(panel, 'Продължи', () => draw(index + 1, true)).focus();
       });
       submit.type = 'submit';
     }
