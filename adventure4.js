@@ -261,14 +261,14 @@
     previous();
     const main = document.getElementById('main');
     main.classList.remove('quest-expanded');
-    const route = location.hash.match(/^#resource-(4|9|10)-(\d+)$/);
+    const route = location.hash.match(/^#resource-(4|8|9|10)-(\d+)$/);
     const software = location.hash.match(/^#software10-(\d+)$/);
     const csharp = location.hash.match(/^#csharp-topic-(\d+)$/);
     if (!route && !software && !csharp) return;
     const professional = software || csharp;
     const grade = route?.[1] ?? (csharp ? '9' : '10');
     const id = Number(route?.[2] ?? professional[1]);
-    const adventures = { 4: grade4Adventures, 9: grade9Adventures, 10: grade10Adventures };
+    const adventures = { 4: grade4Adventures, 8: grade8Adventures, 9: grade9Adventures, 10: grade10Adventures };
     const mission = (software ? software10Adventures : csharp ? csharpAdventures : adventures[grade])[id];
     if (!mission) return;
     const originalHero = main.querySelector('.hero');
