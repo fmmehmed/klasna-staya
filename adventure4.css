@@ -39,3 +39,8 @@ body.lesson-focus #main.quest-expanded {
   position: fixed; inset: 0; z-index: 100; overflow: auto;
   overscroll-behavior: contain; background-color: #101827;
 }
+.quest-roll-record {
+  font: 700 1.15rem/1.5 system-ui, sans-serif;
+  letter-spacing: .15em; color: #a6f4d8;
+}
+.quest-answers button[aria-pressed="true"] { outline: 2px solid #72dacd; background: #244b4a; color: #fff; }

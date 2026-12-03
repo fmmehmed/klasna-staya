@@ -18,6 +18,52 @@
     const [type, instruction, values] = task;
     make(host, 'h3', instruction);
     const answers = make(host, 'div', '', 'quest-answers');
+    if (type === 'roll') {
+      const [minimum, maximum, rounds, asked] = values;
+      const rolls = [];
+      const record = make(answers, 'output', 'Дневникът е празен.', 'quest-roll-record');
+      record.setAttribute('aria-live', 'polite');
+      const roll = button(answers, 'Изтегли число', () => {
+        rolls.push(minimum + Math.floor(Math.random() * (maximum - minimum + 1)));
+        record.textContent = rolls.join(' · ');
+        roll.disabled = rolls.length === rounds;
+        fields.forEach(input => { input.disabled = rolls.length < rounds; });
+      });
+      const fields = asked.map(([label]) => {
+        const row = make(answers, 'label', label);
+        const input = make(row, 'input');
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.disabled = true;
+        return input;
+      });
+      const statistics = {
+        sum: () => rolls.reduce((total, number) => total + number, 0),
+        min: () => Math.min(...rolls),
+        max: () => Math.max(...rolls),
+        width: () => Math.max(...rolls) - Math.min(...rolls),
+        unique: () => new Set(rolls).size
+      };
+      return () => rolls.length === rounds && asked.every(([, operation], i) =>
+        fields[i].value.trim() !== '' && Number(fields[i].value) === statistics[operation]());
+    }
+    if (type === 'total') {
+      const [required, budget, items] = values;
+      const status = make(answers, 'output', '0 избрани · сбор 0');
+      status.setAttribute('aria-live', 'polite');
+      const selected = new Set();
+      items.forEach(([label], i) => {
+        const control = button(answers, label, () => {
+          if (selected.has(i)) selected.delete(i);
+          else selected.add(i);
+          control.setAttribute('aria-pressed', String(selected.has(i)));
+          status.textContent = selected.size + ' избрани · сбор ' + total();
+        });
+        control.setAttribute('aria-pressed', 'false');
+      });
+      const total = () => [...selected].reduce((sum, i) => sum + items[i][1], 0);
+      return () => selected.size === required && total() === budget;
+    }
     if (type === 'branch') {
       const [conditions, actions, correct, tests] = values;
       const fields = [conditions, actions, actions].map((options, i) => {
