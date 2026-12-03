@@ -18,6 +18,11 @@
     const [type, instruction, values] = task;
     make(host, 'h3', instruction);
     const answers = make(host, 'div', '', 'quest-answers');
+    if (type === 'code') {
+      const [source, exercise] = values;
+      make(make(answers, 'pre'), 'code', source);
+      return activity(answers, exercise, index);
+    }
     if (type === 'chart') {
       const [unit, rows, questions] = values;
       const chart = make(answers, 'figure', '', 'quest-chart');
@@ -257,15 +262,27 @@
     const main = document.getElementById('main');
     main.classList.remove('quest-expanded');
     const route = location.hash.match(/^#resource-(4|10)-(\d+)$/);
-    if (!route) return;
-    const [, grade, lesson] = route;
-    const id = Number(lesson);
-    const mission = (grade === '4' ? grade4Adventures : grade10Adventures)[id];
+    const software = location.hash.match(/^#software10-(\d+)$/);
+    if (!route && !software) return;
+    const grade = route?.[1] ?? '10';
+    const id = Number(route?.[2] ?? software[1]);
+    const mission = (software ? software10Adventures : grade === '4' ? grade4Adventures : grade10Adventures)[id];
     if (!mission) return;
-    const topic = resourceBank[grade].find(t => t.id === id);
-    const old = main.querySelector('.resource-adventure,.castle');
-    const optional = main.querySelector('.optional-practice');
-    if (!old || !optional) return;
+    const originalHero = main.querySelector('.hero');
+    const topicTitle = software ? originalHero?.querySelector('h1')?.textContent : resourceBank[grade].find(t => t.id === id)?.title;
+    const old = main.querySelector(software ? '.adventure-shell' : '.resource-adventure,.castle');
+    if (!topicTitle || !old) return;
+    let optional = main.querySelector('.optional-practice');
+    if (software) {
+      optional = document.createElement('details');
+      optional.className = 'topic-content optional-practice';
+      make(optional, 'summary', 'Материали и практика във Visual Studio (по желание)');
+      const sections = [...main.querySelectorAll('.topic-content')].filter(section =>
+        !section.parentElement.closest('.topic-content'));
+      optional.append(...sections);
+      originalHero.remove();
+    }
+    if (!optional) return;
     const [title, icon, intro, ending, stages] = mission;
     const root = document.createElement('section');
     root.className = 'quest4';
@@ -280,7 +297,8 @@
         if (expanded) main.scrollTop = 0;
       };
     }
-    const key = (grade === '4' ? 'klasna-staya/adventure4/v1/' : 'klasna-staya/adventure10/v1/') + id;
+    const key = (software ? 'klasna-staya/software10/v1/' :
+      grade === '4' ? 'klasna-staya/adventure4/v1/' : 'klasna-staya/adventure10/v1/') + id;
     let done = 0;
     try {
       const value = Number(localStorage.getItem(key));
@@ -290,7 +308,7 @@
     const visual = make(hero, 'span', icon, 'quest-visual');
     visual.setAttribute('aria-hidden', 'true');
     const heading = make(hero, 'div');
-    make(heading, 'p', grade + '. клас · ' + topic.title);
+    make(heading, 'p', grade + '. клас · ' + topicTitle);
     make(heading, 'h1', title);
     make(heading, 'p', intro);
     const layout = make(root, 'div', '', 'quest-layout');
@@ -306,7 +324,7 @@
     root.append(optional);
 
     const nextTopic = [...main.querySelectorAll('a[href]')].find(
-      link => link.getAttribute('href') === '#resource-' + grade + '-' + (id + 1)
+      link => link.getAttribute('href') === (software ? '#software10-' : '#resource-' + grade + '-') + (id + 1)
     );
 
     function drawJournal(index) {
@@ -332,8 +350,8 @@
       if (moveFocus) label.focus();
       if (!stage) {
         make(panel, 'p', ending);
-        const link = make(panel, 'a', 'Към уроците за ' + grade + '. клас');
-        link.href = '#' + grade;
+        const link = make(panel, 'a', software ? 'Към темите по разработка на софтуер' : 'Към уроците за ' + grade + '. клас');
+        link.href = software ? '#software10' : '#' + grade;
         return;
       }
       const [, theory, ...tasks] = stage;
