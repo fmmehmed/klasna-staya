@@ -18,6 +18,29 @@
     const [type, instruction, values] = task;
     make(host, 'h3', instruction);
     const answers = make(host, 'div', '', 'quest-answers');
+    if (type === 'trace') {
+      const [variable, start, events, expected] = values;
+      let position = 0;
+      let value = start;
+      const transcript = make(answers, 'ol');
+      const status = make(answers, 'p');
+      status.setAttribute('role', 'status');
+      status.textContent = variable + ' = ' + value;
+      const run = button(answers, 'Изпълни следващото събитие', () => {
+        const [label, operation, amount] = events[position++];
+        value = operation === 'set' ? amount : value + amount;
+        make(transcript, 'li', label + ' · ' + variable + ' = ' + value);
+        status.textContent = 'Изпълнени събития: ' + position + ' от ' + events.length;
+        run.disabled = position === events.length;
+        answer.disabled = !run.disabled;
+      });
+      const row = make(answers, 'label', 'Крайна стойност на „' + variable + '“');
+      const answer = make(row, 'input');
+      answer.type = 'text';
+      answer.inputMode = 'numeric';
+      answer.disabled = true;
+      return () => position === events.length && answer.value.trim() !== '' && Number(answer.value) === expected;
+    }
     if (type === 'switches') {
       const [labels, configurations, rule] = values;
       let round = 0;
