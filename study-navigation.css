@@ -1,0 +1,35 @@
+body.dark .study-heading {
+  background: var(--paper) !important;
+  padding: clamp(16px, 3vw, 26px);
+}
+.study-heading h1 {
+  font-size: clamp(1.7rem, 3.8vw, 2.45rem);
+  margin: 0;
+  letter-spacing: normal;
+}
+.study-heading .eyebrow { margin-bottom: .35rem; }
+.study-heading::before, .study-heading::after { display: none; }
+.home-topic-finder .topic-tools { margin: .75rem 0; }
+.home-topic-finder .search { width: auto; min-width: min(100%, 16rem); }
+#home-topic-status:empty, .topic-title small:empty { display: none; }
+.study-grade-grid.grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 12px; }
+.study-grade-grid .study-grade-card {
+  min-height: 100px;
+  padding: 14px;
+  display: grid;
+  align-content: center;
+  gap: .3rem;
+}
+.study-grade-card strong { font-size: 1.15rem; }
+.study-grade-card span { font-size: .88rem; color: var(--muted); line-height: 1.35; }
+.study-extras { padding: .8rem 1rem; border: 1px solid var(--line); border-radius: 12px; }
+.study-extras summary { cursor: pointer; font-weight: 700; }
+.study-extras[open] summary { margin-bottom: .75rem; }
+.study-elective { margin: .75rem 0; }
+[data-curriculum-topic] { scroll-margin-block-start: 1rem; }
+.study-grade-card:focus-visible, .study-search-result:focus-visible,
+.study-extras summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 520px) {
+  .study-grade-grid.grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-topic-finder .topic-tools > * { width: 100%; }
+}
