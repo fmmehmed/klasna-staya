@@ -69,3 +69,33 @@ body.lesson-focus #main.quest-expanded {
   flex-wrap: wrap;
   gap: .35rem;
 }
+
+.quest-hero-illustrated .quest-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 clamp(104px, 22vw, 224px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #192941;
+}
+.quest-cover {
+  position: absolute;
+  width: 400%;
+  height: 400%;
+  max-width: none;
+  object-fit: fill;
+}
+@media (max-width: 520px) {
+  .quest-hero-illustrated {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .quest-hero-illustrated .quest-visual {
+    flex: none;
+    width: min(100%, 112px);
+  }
+  .quest-hero-illustrated h1 { overflow-wrap: anywhere; }
+}

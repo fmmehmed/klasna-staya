@@ -399,6 +399,16 @@
     const hero = make(root, 'header', '', 'quest-hero');
     const visual = make(hero, 'span', icon, 'quest-visual');
     visual.setAttribute('aria-hidden', 'true');
+    if (grade === '3' && id >= 1 && id <= 16) {
+      hero.classList.add('quest-hero-illustrated');
+      const art = make(visual, 'img', '', 'quest-cover');
+      art.src = 'adventure3-covers.webp';
+      art.alt = '';
+      art.decoding = 'async';
+      art.style.left = -((id - 1) % 4) * 100 + '%';
+      art.style.top = -Math.floor((id - 1) / 4) * 100 + '%';
+      art.addEventListener('error', () => art.hidden = true, { once: true });
+    }
     const heading = make(hero, 'div');
     make(heading, 'p', grade + '. клас · ' + topicTitle);
     make(heading, 'h1', title);
