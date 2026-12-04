@@ -177,6 +177,82 @@
       }));
       return () => tested && selected().every((value, i) => value === correct[i]);
     }
+    if (type === 'grid') {
+      const [icon, goal, obstacles, limit] = values;
+      const directions = [
+        ['↑', 'Нагоре', 0, -1], ['↓', 'Надолу', 0, 1],
+        ['←', 'Наляво', -1, 0], ['→', 'Надясно', 1, 0]
+      ];
+      const board = make(answers, 'div', '', 'quest-grid');
+      board.setAttribute('aria-hidden', 'true');
+      const cells = Array.from({ length: 16 }, () => make(board, 'span'));
+      const program = make(answers, 'output');
+      program.setAttribute('aria-live', 'polite');
+      const status = make(answers, 'p');
+      status.setAttribute('role', 'status');
+      const controls = make(answers, 'div', '', 'quest-grid-controls');
+      const queue = [];
+      const at = (point, x, y) => point[0] === x && point[1] === y;
+      const blocked = (x, y) => obstacles.some(point => at(point, x, y));
+      const position = (x, y) => 'колона ' + (x + 1) + ', ред ' + (y + 1);
+      let passed = false;
+      let running = false;
+      const draw = (x, y) => cells.forEach((cell, index) => {
+        const col = index % 4;
+        const row = Math.floor(index / 4);
+        cell.textContent = col === x && row === y ? icon :
+          at(goal, col, row) ? '🏁' : blocked(col, row) ? '■' : '·';
+      });
+      const refresh = () => {
+        program.textContent = 'Програма (' + queue.length + '/' + limit + '): ' +
+          (queue.map(([arrow]) => arrow).join(' ') || 'празна');
+        moves.forEach(control => { control.disabled = running || queue.length === limit; });
+        undo.disabled = run.disabled = running || !queue.length;
+      };
+      const reset = () => {
+        passed = false;
+        draw(0, 0);
+        status.textContent = 'Старт: колона 1, ред 1. Цел: ' + position(...goal) +
+          '. Препятствия: ' + obstacles.map(point => position(...point)).join('; ') + '.';
+        refresh();
+      };
+      const moves = directions.map(direction => button(controls, direction[0] + ' ' + direction[1], () => {
+        queue.push(direction);
+        reset();
+      }));
+      const undo = button(controls, 'Махни последната команда', () => {
+        queue.pop();
+        reset();
+      });
+      const run = button(controls, 'Изпълни маршрута', async () => {
+        let x = 0;
+        let y = 0;
+        running = true;
+        reset();
+        for (const [i, [, label, dx, dy]] of queue.entries()) {
+          await new Promise(resolve => setTimeout(resolve, 320));
+          if (!board.isConnected) break;
+          const nextX = x + dx;
+          const nextY = y + dy;
+          if (nextX < 0 || nextY < 0 || nextX > 3 || nextY > 3 || blocked(nextX, nextY)) {
+            status.textContent = 'Стъпка ' + (i + 1) + ' („' + label + '“) е блокирана. Промени програмата.';
+            break;
+          }
+          x = nextX;
+          y = nextY;
+          draw(x, y);
+          status.textContent = 'Стъпка ' + (i + 1) + ': ' + position(x, y) + '.';
+          if (i === queue.length - 1) {
+            passed = at(goal, x, y);
+            status.textContent += passed ? ' Целта е достигната!' : ' Сравни крайната позиция с целта.';
+          }
+        }
+        running = false;
+        refresh();
+      });
+      reset();
+      return () => passed && !running;
+    }
     if (type === 'route') {
       const [target, commands, moves, icon = '🚀'] = values;
       let position = 0;
@@ -248,7 +324,9 @@
       return [input, correct];
     });
     const normalize = value => String(value).trim().toLocaleLowerCase('bg').replace(/\s+/g, ' ');
-    return () => fields.every(([input, correct]) => normalize(input.value) === normalize(correct));
+    return () => fields.every(([input, correct]) => type === 'exact'
+      ? input.value.trim() === correct
+      : normalize(input.value) === normalize(correct));
   }
 
   document.addEventListener('keydown', event => {
@@ -261,14 +339,14 @@
     previous();
     const main = document.getElementById('main');
     main.classList.remove('quest-expanded');
-    const route = location.hash.match(/^#resource-(4|5|6|7|8|9|10)-(\d+)$/);
+    const route = location.hash.match(/^#resource-(3|4|5|6|7|8|9|10)-(\d+)$/);
     const software = location.hash.match(/^#software10-(\d+)$/);
     const csharp = location.hash.match(/^#csharp-topic-(\d+)$/);
     if (!route && !software && !csharp) return;
     const professional = software || csharp;
     const grade = route?.[1] ?? (csharp ? '9' : '10');
     const id = Number(route?.[2] ?? professional[1]);
-    const adventures = { 4: grade4Adventures, 5: grade5Adventures, 6: grade6Adventures, 7: grade7Adventures, 8: grade8Adventures, 9: grade9Adventures, 10: grade10Adventures };
+    const adventures = { 3: grade3Adventures, 4: grade4Adventures, 5: grade5Adventures, 6: grade6Adventures, 7: grade7Adventures, 8: grade8Adventures, 9: grade9Adventures, 10: grade10Adventures };
     const mission = (software ? software10Adventures : csharp ? csharpAdventures : adventures[grade])[id];
     if (!mission) return;
     const originalHero = main.querySelector('.hero');

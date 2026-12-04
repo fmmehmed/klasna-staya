@@ -47,3 +47,25 @@ body.lesson-focus #main.quest-expanded {
 .quest-chart { margin: 0; display: grid; gap: .55rem; }
 .quest-chart-row { display: grid; grid-template-columns: minmax(4rem, 1fr) minmax(3rem, 2fr) minmax(4rem, auto); align-items: center; gap: .5rem; }
 .quest-chart-row meter { width: 100%; }
+
+.quest-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 16rem);
+  gap: .25rem;
+  margin-block: .75rem;
+}
+.quest-grid span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: #243650;
+  color: #fff;
+  border-radius: .4rem;
+  font-size: 1.4rem;
+}
+.quest-grid-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
