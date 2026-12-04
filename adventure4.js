@@ -425,11 +425,10 @@
     make(journal, 'p', 'Дневникът се пази в този браузър.');
     root.append(optional);
 
-    const orderedTopics = grade === '6' && resourceBank[6];
-    const nextId = orderedTopics ? orderedTopics[orderedTopics.findIndex(topic => topic.id === id) + 1]?.id : id + 1;
-    const nextTopic = [...main.querySelectorAll('a[href]')].find(
-      link => link.getAttribute('href') === (software ? '#software10-' : csharp ? '#csharp-topic-' : '#resource-' + grade + '-') + nextId
-    );
+    const nextTopic = route ? main.querySelector('.topic-next a[href^="#resource-"]:last-child') :
+      [...main.querySelectorAll('a[href]')].find(
+        link => link.getAttribute('href') === (software ? '#software10-' : '#csharp-topic-') + (id + 1)
+      );
 
     function drawJournal(index) {
       progress.value = done;
