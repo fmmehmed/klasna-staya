@@ -425,10 +425,10 @@
     make(journal, 'p', 'Дневникът се пази в този браузър.');
     root.append(optional);
 
-    const nextTopic = route ? main.querySelector('.topic-next a[href^="#resource-"]:last-child') :
-      [...main.querySelectorAll('a[href]')].find(
-        link => link.getAttribute('href') === (software ? '#software10-' : '#csharp-topic-') + (id + 1)
-      );
+    const topicPrefix = software ? '#software10-' : csharp ? '#csharp-topic-' : '#resource-' + grade + '-';
+    const nextTopic = [...main.querySelectorAll('.topic-next a')].find(link =>
+      link.getAttribute('href').startsWith(topicPrefix) &&
+      !link.textContent.trim().startsWith('←'));
 
     function drawJournal(index) {
       progress.value = done;
