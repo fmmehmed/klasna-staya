@@ -17,7 +17,7 @@ function topicGroup(topic) {
 }
 function renderCatalog(g){const all=resourceBank[g].filter(topic=>topicGroup(topic)==='regular'),units=[...new Set(all.map(t=>t.unit))];document.getElementById('main').innerHTML=`<section class="hero"><div class="eyebrow">${esc(subject(g))}</div><h1>${g}. клас · Учи чрез действие</h1><p>Избери тема, прочети обяснението и реши упражнението. После приложи наученото в практическата задача.</p><div class="resource-stats"><span>Уроци и упражнения</span><span>Подредени по раздели</span><span>Обяснение + упражнение + задача</span></div></section>${chips(g)}<div class="topic-tools"><input class="search" id="topic-search" type="search" placeholder="Търси тема, понятие или умение…" aria-label="Търси ресурс"><select id="unit-filter" aria-label="Избери раздел"><option value="">Всички раздели</option>${units.map(u=>`<option value="${esc(u)}">${esc(u)}</option>`).join('')}</select></div><p class="game-help" id="topic-result-count" aria-live="polite"></p><div id="topic-results"></div>${footer()}`;
 const reviewUnit='Компютърна текстообработка';
-const reviewTitle='Обобщение на изучените раздели';
+const reviewTitle='Операционна система и носители на информация. Компютърна текстообработка. Обобщение';
 const reviewCard=`<section class="topic-section" id="grade-six-review"><h2>Обобщение</h2><div class="topic-list"><a class="topic-row" href="materials/6/pregovor.html"><span class="topic-code" aria-hidden="true">✓</span><span class="topic-title"><strong>${reviewTitle}</strong><small>25 въпроса с обяснения и бонус задача в Word</small></span><span aria-hidden="true">→</span></a></div></section>`;
 const extraTopics = resourceBank[g].filter(topic => topicGroup(topic) === 'extra');
 const results = document.querySelector('#topic-results');
