@@ -315,6 +315,31 @@
       });
       return () => fields.every(([input, correct]) => input.checked === Boolean(correct));
     }
+    if (type === 'symbols') {
+      const symbols = [
+        ['°', 'градус'], ['©', 'авторско право'], ['€', 'евро'], ['§', 'параграф']
+      ];
+      const fields = values.map(([label, correct]) => {
+        const field = make(answers, 'div');
+        const row = make(field, 'label', label);
+        const input = make(row, 'input');
+        input.type = 'text';
+        input.autocomplete = 'off';
+        const palette = make(field, 'details');
+        make(palette, 'summary', 'Вмъкване на символ');
+        const controls = make(palette, 'div', '', 'quest-grid-controls');
+        for (const [symbol, name] of symbols) {
+          const control = button(controls, symbol, () => {
+            input.value = symbol;
+            palette.open = false;
+            input.focus();
+          });
+          control.setAttribute('aria-label', symbol + ' · ' + name);
+        }
+        return [input, correct];
+      });
+      return () => fields.every(([input, correct]) => input.value.trim() === correct);
+    }
     const fields = values.map(([label, correct]) => {
       const row = make(answers, 'label', label);
       const input = make(row, 'input');
