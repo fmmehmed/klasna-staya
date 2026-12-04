@@ -369,12 +369,13 @@
     const csharp = location.hash.match(/^#csharp-topic-(\d+)$/);
     if (!route && !software && !csharp) return;
     const professional = software || csharp;
-    const grade = route?.[1] ?? (csharp ? '9' : '10');
+    const originalHero = main.querySelector('.hero');
+    const grade = route?.[1] ?? (csharp ? originalHero?.dataset.grade || '9' : '10');
+    const backLink = main.querySelector(':scope > a[href^="#"]');
     const id = Number(route?.[2] ?? professional[1]);
     const adventures = { 3: grade3Adventures, 4: grade4Adventures, 5: grade5Adventures, 6: grade6Adventures, 7: grade7Adventures, 8: grade8Adventures, 9: grade9Adventures, 10: grade10Adventures };
     const mission = (software ? software10Adventures : csharp ? csharpAdventures : adventures[grade])[id];
     if (!mission) return;
-    const originalHero = main.querySelector('.hero');
     const topicTitle = professional ? originalHero?.querySelector('h1')?.textContent : resourceBank[grade].find(t => t.id === id)?.title;
     const old = main.querySelector(professional ? '.adventure-shell' : '.resource-adventure,.castle');
     if (!topicTitle || !old) return;
@@ -524,8 +525,8 @@
       if (moveFocus) label.focus();
       if (!stage) {
         make(panel, 'p', ending);
-        const link = make(panel, 'a', software ? 'Към темите по разработка на софтуер' : csharp ? 'Към темите по C#' : 'Към уроците за ' + grade + '. клас');
-        link.href = software ? '#software10' : csharp ? '#csharp' : '#' + grade;
+        const link = make(panel, 'a', 'Към списъка с теми');
+        link.href = backLink?.getAttribute('href') || (software ? '#software10' : csharp ? '#csharp' : '#' + grade);
         return;
       }
       const [, theory, ...tasks] = stage;

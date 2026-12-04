@@ -1,5 +1,4 @@
 (() => {
-  const subject = 'Увод в алгоритмите и структурите от данни';
   const base = '#algorithms-10-lesson-';
   const topics = algorithms10.flatMap(([unit, rows]) =>
     rows.map(([id, title, theory, example, prompt, answer, practice, alternatives]) =>
@@ -83,7 +82,7 @@
     try { if (localStorage.getItem(key) === '1') unlock(); } catch {}
     form.addEventListener('submit', event => {
       event.preventDefault();
-      const value = answers && answer.value !== '' ? answers[Number(answer.value)] : answer.value.trim();
+      const value = answers ? answers[answer.value] : answer.value.trim();
       if (value !== topic.answer) {
         feedback.textContent = 'Опитай отново. Проследи стъпките от решеното обяснение с новите данни.';
         return;
