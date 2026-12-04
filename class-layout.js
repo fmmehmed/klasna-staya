@@ -3,11 +3,11 @@
     9: [
       ['9', 'Информационни технологии'],
       ['programming-9', 'Увод в програмирането'],
+      ['programming-course-9', 'Програмиране'],
       ['oop-9', 'Увод в обектно-ориентираното програмиране']
     ],
     10: [
       ['10', 'Информационни технологии'],
-      ['programming-10', 'Програмиране'],
       ['software10', 'Увод в разработка на софтуер'],
       ['algorithms-10', 'Увод в алгоритмите и структурите от данни']
     ]
@@ -22,6 +22,7 @@
   }
   const previous = render;
   render = function () {
+    if (location.hash === '#programming-10') history.replaceState(null, '', '#programming-course-9');
     previous();
     const route = location.hash.slice(1);
     for (const grade of Object.keys(gradeSubjects)) {
