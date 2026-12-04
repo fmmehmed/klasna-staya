@@ -98,12 +98,17 @@
       }
     }
     if (!route || ['home', 'resources'].includes(route)) {
-      for (const link of document.querySelectorAll('a.class-card[href="#9"], a.class-card[href="#10"]')) {
+      for (const link of document.querySelectorAll('a.class-card[href="#9"], a.class-card[href="#10"], a.study-grade-row[href="#9"], a.study-grade-row[href="#10"]')) {
         link.href = '#extra-' + link.hash.slice(1);
       }
     }
     if (!route || route === 'home') {
       document.querySelector('#main .quick-links > a[href="#resources"]')?.parentElement.remove();
+      for (const button of document.querySelectorAll('#nav button')) {
+        if (/^\d+\. клас/.test(button.textContent.trim()) || button.hasAttribute('data-resources')) {
+          button.classList.add('home-secondary-nav');
+        }
+      }
       bindHomeSearch();
       return;
     }
