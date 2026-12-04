@@ -365,17 +365,24 @@
     }
     if (!optional) return;
     const [title, icon, intro, ending, missionStages] = mission;
-    const source = csharp && optional.querySelector('#cs-download')?.closest('.topic-content');
-    const output = csharp && optional.querySelector('.topic-solutions pre');
-    const stages = source && output ? [...missionStages, [
-      'Проверка с конзолен пример',
-      source.querySelector('p').textContent,
-      ['code', 'Проследи програмата.', [source.querySelector('code').textContent,
-        ['text', 'Въведи очаквания изход. Можеш да разделиш редовете с интервал.', [
-          ['Изход', output.textContent]
+    const consoleExample = csharp && optional.querySelector('#cs-download')?.closest('.topic-content');
+    const consoleAnswer = csharp && optional.querySelector('#cs-answer')?.closest('.topic-content')
+      ?.querySelector('.topic-solutions');
+    const stages = [...missionStages];
+    if (consoleExample && consoleAnswer) {
+      stages.push([
+        'Проверка с конзолен пример',
+        consoleExample.querySelector('p').textContent,
+        ['code', 'Проследи присвояванията и извикванията в реда на изпълнение.', [
+          consoleExample.querySelector('code').textContent,
+          ['text', 'Въведи очаквания изход. Раздели отделните редове с интервал.', [
+            ['Изход', consoleAnswer.querySelector('pre').textContent]
+          ]]
         ]]
-      ]]
-    ]] : missionStages;
+      ]);
+    }
+    const finalCase = professional && professionalPractice(Boolean(software), id);
+    if (finalCase) stages.push(finalCase);
     const root = document.createElement('section');
     root.className = 'quest4';
     old.replaceWith(root);
@@ -413,6 +420,45 @@
     make(heading, 'p', grade + '. клас · ' + topicTitle);
     make(heading, 'h1', title);
     make(heading, 'p', intro);
+    if (professional) {
+      const guide = make(root, 'details', '', 'quest-guide');
+      make(guide, 'summary', 'Какво трябва да знаеш и как да започнеш');
+      guide.open = done === 0;
+      const body = make(guide, 'div');
+      if (csharp && consoleExample) {
+        make(body, 'h2', 'Основни понятия');
+        make(body, 'p', consoleExample.querySelector('p').textContent);
+        make(body, 'p', 'Записвай междинните стойности на променливите, когато се променят. При условие първо запиши true или false и проследи само избрания клон. Накрая запиши точно какво се отпечатва.');
+        const example = make(body, 'details');
+        make(example, 'summary', 'Код за проследяване');
+        make(make(example, 'pre'), 'code', consoleExample.querySelector('code').textContent);
+      }
+      if (software) {
+        const sections = [...optional.children];
+        const sectionByHeading = title => sections.find(section =>
+          section.querySelector('h2')?.textContent === title);
+        const theory = sectionByHeading('Основни понятия');
+        if (theory) {
+          make(body, 'h2', 'Основни понятия');
+          make(body, 'p', theory.querySelector('p').textContent);
+          const explanation = theory.querySelector('.learn-note');
+          if (explanation) body.append(explanation.cloneNode(true));
+        }
+        const demo = sectionByHeading('Практическа работа – стъпка по стъпка');
+        if (demo) {
+          const example = make(body, 'details');
+          make(example, 'summary', 'Разгледай начален пример и очакван резултат');
+          make(example, 'p', demo.querySelector('p').textContent);
+          make(make(example, 'pre'), 'code', demo.querySelector('pre').textContent);
+          const expected = [...demo.querySelectorAll('h3')].find(h => h.textContent === 'Очакван резултат');
+          if (expected?.nextElementSibling) {
+            make(example, 'h3', 'Очакван резултат');
+            make(example, 'p', expected.nextElementSibling.textContent);
+          }
+        }
+      }
+      make(body, 'p', 'Във всеки етап реши задачите и натисни „Провери решението“. В края използвай решеното обяснение, за да провериш нов казус. Всички задължителни отговори се подават тук в браузъра.');
+    }
     const layout = make(root, 'div', '', 'quest-layout');
     const panel = make(layout, 'section', '', 'quest-panel');
     const journal = make(layout, 'aside', '', 'quest-journal');
@@ -458,7 +504,9 @@
         return;
       }
       const [, theory, ...tasks] = stage;
+      if (stage === finalCase) make(panel, 'h3', 'Решен пример');
       make(panel, 'p', theory, 'quest-theory');
+      if (stage === finalCase && index >= done) make(panel, 'h3', 'Приложи самостоятелно');
       if (index < done) {
         make(panel, 'p', 'Етапът е успешно проверен.');
         button(panel, 'Продължи', () => draw(index + 1, true));
@@ -474,7 +522,10 @@
         if (index !== done) return;
         const firstWrong = checks.findIndex(check => !check());
         if (firstWrong >= 0) {
-          feedback.textContent = 'Прегледай задача ' + (firstWrong + 1) + ' от този етап. Използвай примера в обяснението.';
+          const newCaseHint = stage === finalCase
+            ? 'Сравни новите входни данни с решеното обяснение и проследи същите стъпки.'
+            : 'Използвай обяснението над задачите и опитай отново.';
+          feedback.textContent = 'Провери отговора на задача ' + (firstWrong + 1) + '. ' + newCaseHint;
           return;
         }
         done++;

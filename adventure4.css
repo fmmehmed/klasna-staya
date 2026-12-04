@@ -99,3 +99,20 @@ body.lesson-focus #main.quest-expanded {
   }
   .quest-hero-illustrated h1 { overflow-wrap: anywhere; }
 }
+
+.quest-guide {
+  margin-bottom: 20px;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid #415471;
+  border-radius: 14px;
+  background: #162137;
+  overflow-wrap: anywhere;
+}
+.quest-guide summary { cursor: pointer; font-weight: 700; }
+.quest-guide pre {
+  padding: 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #101827;
+}
+.quest-guide h2, .quest-guide h3 { margin-block: 0.85em 0.35em; }
