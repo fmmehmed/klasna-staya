@@ -44,7 +44,7 @@ function home() {
       <h2 id="choose-grade">Избери клас</h2>
       <div class="grid study-grade-grid">${grades.map(g => `
         <a class="class-card study-grade-card" href="#${g}"><strong>${g}. клас</strong>
-        <span>${subjects[g]}</span></a>`).join('')}</div>
+        <span>${g < 5 ? "Компютърно моделиране" : subjects[g]}</span></a>`).join('')}</div>
     </section>
     <details class="topic-section study-extras"><summary>Игри и мисии</summary>
       <div class="quick-links"><a href="#games">Интерактивни игри</a><a href="#missions">Учебни мисии</a>
