@@ -44,7 +44,6 @@
     const section = document.createElement('details');
     section.className = 'topic-content study-extras g7-textbook-files';
     add(section, 'summary', 'Работни файлове към учебника · ' + items.length);
-    add(section, 'p', 'Номерата на папките са по учебника на „Булвест“. Файловете са по желание. Основното упражнение се изпълнява в сайта.');
     const folders = [...new Set(items.map(entry => entry.folder))];
     folders.sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
     for (const folder of folders) {
