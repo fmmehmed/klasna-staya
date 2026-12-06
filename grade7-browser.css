@@ -1,0 +1,21 @@
+.g7-field { display: grid; gap: .35rem; margin-block: .6rem; }
+.g7-field input:not([type="checkbox"]), .g7-field textarea, .g7-field select, .g7-table input {
+  width: 100%; padding: .6rem; border: 1px solid var(--line); border-radius: .4rem;
+  color: var(--text); background: var(--bg); font: inherit;
+}
+.g7-field textarea { min-height: 3.2rem; resize: vertical; }
+.g7-field .g7-code { min-height: 12rem; font-family: ui-monospace, monospace; }
+.g7-scroll { overflow-x: auto; margin-block: .75rem; }
+.g7-table { border-collapse: collapse; width: 100%; min-width: 420px; }
+.g7-table td, .g7-table th { padding: .3rem; text-align: left; }
+.g7-table input { min-width: 4.5rem; }
+.g7-table.bordered td, .g7-table.bordered th { border: 1px solid var(--muted); }
+.g7-document.align td:nth-child(2) input { text-align: right; }
+.g7-document.head th, .g7-document.bands th { background: #294969; }
+.g7-document.bands tr:nth-child(even) { background: #223b52; }
+.g7-table output { display: block; min-height: 1.3em; font-size: .85rem; }
+.g7-output { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 2rem; padding: 1rem; background: var(--bg); }
+.g7-bar { display: flex; justify-content: space-between; gap: .5rem; }
+.g7-bar meter { width: min(60%, 20rem); }
+.g7-canvas { display: block; max-width: 100%; height: auto; border-radius: .65rem; }
+.g7-field input[type="checkbox"] { width: 1.25rem; height: 1.25rem; }
