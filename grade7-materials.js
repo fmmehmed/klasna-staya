@@ -43,14 +43,10 @@
     const main = document.getElementById('main');
     const section = document.createElement('details');
     section.className = 'topic-content study-extras g7-textbook-files';
-    add(section, 'summary', 'Работни файлове към учебника · ' + items.length);
+    add(section, 'summary', 'Работни файлове · ' + items.length);
     const folders = [...new Set(items.map(entry => entry.folder))];
     folders.sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
-    for (const folder of folders) {
-      const group = add(section, 'details');
-      add(group, 'summary', 'Булвест · ' + (folder.includes('-') ? 'уроци ' : 'урок ') + folder.replace('-', '–'));
-      fileList(group, items.filter(entry => entry.folder === folder));
-    }
+    fileList(section, folders.flatMap(folder => items.filter(entry => entry.folder === folder)));
     const before = main.querySelector('#class-extras, footer');
     if (before) before.before(section);
     else main.append(section);
