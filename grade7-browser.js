@@ -81,7 +81,19 @@
     code.spellcheck = false;
     const input = field(host, 'Входни данни (по една стойност на ред)', retrieve(id + '/stdin', config.input), true);
     input.rows = 2;
-    code.oninput = () => save(id + '/code', code.value);
+    const inputHint = el(input.parentElement, 'small');
+    inputHint.id = 'g7-input-hint';
+    input.setAttribute('aria-describedby', inputHint.id);
+    function updateInputHint() {
+      inputHint.textContent = /\binput\s*\(/.test(code.value)
+        ? 'Тук напиши стойностите, които програмата иска. За всяко въвеждане използвай нов ред.'
+        : 'Остави полето празно. Тази програма не иска да въвеждаш стойности.';
+    }
+    updateInputHint();
+    code.oninput = () => {
+      save(id + '/code', code.value);
+      updateInputHint();
+    };
     input.oninput = () => save(id + '/stdin', input.value);
     const row = el(host, 'div', '', 'lab-actions');
     const output = el(host, 'pre', '', 'g7-output');
@@ -118,6 +130,7 @@
       active?.('Изпълнението е спряно.');
       code.value=config.code;
       input.value=config.input;
+      updateInputHint();
       save(id+'/code',code.value);
       save(id+'/stdin',input.value);
     });
