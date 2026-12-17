@@ -20,8 +20,8 @@ const css=document.createElement('style');css.textContent='.professional-tabs{di
 function tabs(base,selected){return '<nav class="professional-tabs" aria-label="Раздели на предмета">'+modes.map(([suffix,label])=>'<a href="#'+base+suffix+'"'+(suffix===selected?' aria-current="page"':'')+'>'+label+'</a>').join('')+'</nav>'}
 function renderMode(base,mode){const course=courses[base],main=document.getElementById('main');let material='';
 if(mode==='-practice'){
- if(base==='programming-course-9')material='<a class="topic-row" href="#practice-9-lists"><span class="topic-title"><strong>Практически задачи върху списъци</strong><small>7 задачи · Visual Studio · тестове и решения</small></span><span>→</span></a>';
- material+=course.practice.map(([title,desc])=>'<details class="topic-content"><summary><strong>'+esc(title)+'</strong></summary><p>'+esc(desc)+'</p></details>').join('');
+ if(base==='programming-course-9')material='<a class="topic-row" href="#practice-9-lists"><span class="topic-code">01</span><span class="topic-title"><strong>Практически задачи върху списъци</strong><small>7 задачи · Visual Studio · тестове и решения</small></span><span>→</span></a>';
+ material+=course.practice.map(([title,desc],i)=>'<details class="topic-content"><summary><span class="topic-code">'+String(i+1).padStart(2,'0')+' </span><strong>'+esc(title)+'</strong></summary><p>'+esc(desc)+'</p></details>').join('');
  if(base==='programming-course-9')material+='<a class="topic-row" href="lists-filter-9.html"><span class="topic-title"><strong>Извличане на подсписъци по критерий</strong><small>Интерактивен урок със симулация и задачи</small></span><span>→</span></a>';
  const related=vocationalSearchTopics.filter(t=>t.grade===course.grade&&(base==='algorithms-10'?t.href.startsWith('#algorithms-10-lesson-'):t.unit===course.title));
  const unique=[...new Map(related.map(t=>[t.href,t])).values()].filter(t=>t.href!=='lists-filter-9.html');
