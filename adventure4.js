@@ -21,6 +21,7 @@
     if (type === 'grade6-lab') return grade6Lab.render(answers, values);
     if (type === 'g6-units') return grade6Lab.renderUnits(answers, values);
     if (type === 'g6-archive') return grade6Lab.renderArchive(answers, values);
+    if (type === 'g6-extra') return grade6Lab.renderExtra(answers, values);
     if (type === 'g6-find') return grade6Lab.renderFind(answers, values);
     if (type === 'g6-pictures') return grade6Lab.renderPictures(answers, values);
     if (type === 'g6-symbols') return grade6Lab.renderSymbols(answers, values);
@@ -430,7 +431,7 @@
       };
     }
     const key = (software ? 'klasna-staya/software10/v1/' : csharp ? 'klasna-staya/csharp/v1/' :
-      'klasna-staya/adventure' + grade + (route && grade === '6' && (id === 1 || id === 2 || id === 3 || id === 4 || id === 5) ? '/v2/' : '/v1/')) + id;
+      'klasna-staya/adventure' + grade + (route && grade === '6' && id >= 1 && id <= 29 ? (id <= 5 ? '/v2/' : '/v3/') : '/v1/')) + id;
     let done = 0;
     try {
       const value = Number(localStorage.getItem(key));
