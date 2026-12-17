@@ -34,7 +34,7 @@
         if (!rows.length) return '';
         return `<section class="topic-section"><h2>${index + 1}. ${unit}</h2><div class="topic-list">
           ${rows.map(topic => `<a class="topic-row study-search-result" href="${base + topic.id}">
-            <span class="topic-title"><strong>${topic.title}</strong></span><span aria-hidden="true">→</span></a>`).join('')}
+            <span class="topic-code">${String(topics.indexOf(topic)+1).padStart(2,'0')}</span><span class="topic-title"><strong>${topic.title}</strong></span><span aria-hidden="true">→</span></a>`).join('')}
           </div></section>`;
       }).join('');
     }
