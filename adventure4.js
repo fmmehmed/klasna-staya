@@ -19,6 +19,7 @@
     make(host, 'h3', instruction);
     const answers = make(host, 'div', '', 'quest-answers');
     if (type === 'grade6-lab') return grade6Lab.render(answers, values);
+    if (type === 'g6-units') return grade6Lab.renderUnits(answers, values);
     if (type === 'code') {
       const [source, exercise] = values;
       make(make(answers, 'pre'), 'code', source);
@@ -425,7 +426,7 @@
       };
     }
     const key = (software ? 'klasna-staya/software10/v1/' : csharp ? 'klasna-staya/csharp/v1/' :
-      'klasna-staya/adventure' + grade + '/v1/') + id;
+      'klasna-staya/adventure' + grade + (route && grade === '6' && id === 1 ? '/v2/' : '/v1/')) + id;
     let done = 0;
     try {
       const value = Number(localStorage.getItem(key));
@@ -454,6 +455,7 @@
       guide.open = done === 0;
       make(guide, 'p', 'Прочети краткото обяснение и реши задачите във всеки етап. При грешка опитай отново. След основните упражнения ще работиш с практическа симулация и ще решиш два нови казуса. Напредъкът се запазва в този браузър.');
       make(guide, 'p', 'Всичко в мисията работи в браузъра. Допълнителните задачи в истински програми са достъпни под урока.');
+      if (id === 1) make(guide, 'p', 'Предвиди около 30–35 минути. Работи последователно: битове и байтове, преобразуване, сравняване, капацитет и избор на файлове.');
     }
     if (professional) {
       const guide = make(root, 'details', '', 'quest-guide');

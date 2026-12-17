@@ -50,6 +50,122 @@ add(28,'Намери само PNG файлове, чието име е foto и �
 add(29,'Създай схема за компютъра: клавиатурата въвежда информация, процесорът я обработва, мониторът показва резултата. Свържи с правилни стрелки.', 'Редът е вход → обработка → изход.',[sel('Вход','Клавиатура','Монитор','Процесор'),sel('Обработка','Монитор','Процесор','Клавиатура'),sel('Изход','Процесор','Монитор','Клавиатура'),sel('Посока','От вход към изход','От изход към вход')],a=>lines('┌ '+a[0]+' ┐',a[3]==='От вход към изход'?'       ↓':'       ↑','┌ '+a[1]+' ┐',a[3]==='От вход към изход'?'       ↓':'       ↑','┌ '+a[2]+' ┐'),same('Клавиатура','Процесор','Монитор','От вход към изход'),[q('Какво обозначава стрелката в схема?','Посоката на връзката','Цвят на фона','Размер на файла'),q('Кое устройство извежда информация?','Монитор','Клавиатура','Микрофон')]);
 function make(parent,tag,text,cls){const node=document.createElement(tag);if(text!=null)node.textContent=text;if(cls)node.className=cls;parent.append(node);return node}
 function button(parent,label,fn){const b=make(parent,'button',label,'choice');b.type='button';b.addEventListener('click',fn);return b}
+/* Topic 1.1: visual models, exact conversions and a capacity planner. */
+function renderUnits(host,values){
+  const [mode,payload]=values;
+  const css=make(host,'style');css.textContent=`
+    .g6u{display:grid;gap:12px;min-width:0}
+    .g6u p{margin:4px 0;color:#dce7f7}
+    .g6u .bit-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+    .g6u .bit-grid button{min-width:0;padding:4px;text-align:center;font:bold clamp(1rem,3vw,1.5rem) monospace;min-height:44px;background:#0e192c;color:#b1c5db;border:1px solid #7893ab;border-radius:8px}
+    .g6u .bit-grid button[aria-pressed=true]{background:#244b4a;color:#c5fff1;outline:2px solid #72dacd}
+    .g6u .bit-target{font:700 clamp(1rem,3vw,1.4rem) monospace;letter-spacing:.15em;color:#a6f4d8}
+    .g6u .num-card{padding:10px 12px;border:1px solid #415471;border-radius:10px;background:#18263c}
+    .g6u .num-card label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .g6u .num-card input{width:min(100%,160px);flex:0 1 160px}
+    .g6u .hint-field{font-size:.9rem;min-height:1.4em}
+    .g6u .issue{color:#ffd49a}.g6u .valid{color:#a6f4d8}
+    .g6u .reference{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .g6u .reference section{background:#18263c;border:1px solid #415471;border-radius:10px;padding:12px;min-width:0}
+    .g6u .reference ul{padding-left:1rem;margin:6px 0;overflow-wrap:anywhere}
+    .g6u .reference strong{color:#a6f4d8}
+    .g6u .convert-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .g6u .convert-controls label{display:grid;gap:5px}
+    .g6u input[type=number]{font:inherit;color:inherit;background:#0e192c;border:1px solid #7893ab;border-radius:7px;min-height:44px;padding:6px 10px;width:100%;min-width:0}
+    .g6u .readout{padding:14px;background:#0e192c;border:1px solid #415471;border-radius:10px;font-weight:700;color:#a6f4d8;overflow-wrap:anywhere}
+    .g6u .cargo-file{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 12px;border:1px solid #415471;background:#18263c;border-radius:10px;cursor:pointer}
+    .g6u .cargo-file:has(input:checked){border-color:#72dacd;background:#1f3a43}
+    .g6u .cargo-name{display:grid;gap:3px;overflow-wrap:anywhere}
+    .g6u .cargo-name small{font-size:.8rem;color:#c0d0e3}
+    .g6u .cargo-size{font-weight:700;white-space:nowrap;color:#a6f4d8}
+    .g6u .capacity-track{height:20px;overflow:hidden;background:#31465f;border-radius:20px;border:1px solid #7893ab}
+    .g6u .capacity-fill{height:100%;background:linear-gradient(90deg,#2cbaa6,#72dacd);transition:width .25s ease}
+    .g6u .capacity-fill.over{background:#df9259}
+    @media(max-width:480px){.g6u .convert-controls{grid-template-columns:1fr}.g6u .reference{grid-template-columns:1fr}.g6u .num-card label{align-items:flex-start;flex-direction:column}.g6u .num-card input{flex:0 0 auto}.g6u .cargo-file{grid-template-columns:auto minmax(0,1fr)}.g6u .cargo-size{grid-column:2}}
+    @media(prefers-reduced-motion:reduce){.g6u .capacity-fill{transition:none}}
+  `;
+  const root=make(host,'div',null,'g6u');
+  const status=(parent)=>{const p=make(parent,'p');p.setAttribute('role','status');return p};
+  const num=n=>new Intl.NumberFormat('bg-BG',{maximumFractionDigits:8}).format(n);
+  if(mode==='bits'){
+    make(root,'p','Получен сигнал (8 бита):');
+    make(root,'div',payload,'bit-target');
+    make(root,'p','Натисни всяка клетка, за да превключиш между 0 и 1. Подреди осемте бита отляво надясно.');
+    const grid=make(root,'div',null,'bit-grid');
+    const bits=Array(8).fill(0);
+    const feedback=status(root);
+    const controls=bits.map((_,i)=>button(grid,'0',()=>{bits[i]=1-bits[i];draw();feedback.textContent='';}));
+    const draw=()=>controls.forEach((b,i)=>{b.textContent=String(bits[i]);b.setAttribute('aria-pressed',String(bits[i]===1));b.setAttribute('aria-label','Бит '+(i+1)+': '+bits[i]);});
+    button(root,'Нулирай сигнала',()=>{bits.fill(0);draw();feedback.textContent='';});
+    draw();
+    return ()=>{const ok=bits.join('')===payload;feedback.textContent=ok?'✓ Възстановен е точно един байт.':'Сравни сигнала клетка по клетка отляво надясно.';feedback.className=ok?'valid':'issue';return ok;};
+  }
+  if(mode==='numbers'){
+    const fields=payload.map(([label,answer,hint])=>{
+      const card=make(root,'div',null,'num-card');
+      const row=make(card,'label',label);
+      const input=make(row,'input');input.type='text';input.inputMode='numeric';input.autocomplete='off';input.placeholder='Число';input.maxLength=24;
+      const feedback=make(card,'p',null,'hint-field');feedback.setAttribute('aria-live','polite');
+      input.addEventListener('input',()=>{feedback.textContent='';feedback.className='hint-field';input.removeAttribute('aria-invalid');});
+      return {input,answer,hint,feedback};
+    });
+    return ()=>fields.map(({input,answer,hint,feedback})=>{
+      const value=input.value.trim().replace(/[\s\u00a0\u202f]/g,'');
+      const ok=/^\d+$/.test(value)&&Number(value)===answer;
+      input.setAttribute('aria-invalid',String(!ok));
+      feedback.textContent=ok?'✓ Вярно':input.value.trim()?hint:'Въведи число. '+hint;
+      feedback.className='hint-field '+(ok?'valid':'issue');return ok;
+    }).every(Boolean);
+  }
+  if(mode==='converter'){
+    const units={B:1,kB:1000,MB:1000**2,GB:1000**3,TB:1000**4,KiB:1024,MiB:1024**2,GiB:1024**3,TiB:1024**4};
+    const ref=make(root,'div',null,'reference');
+    for(const [name,rows] of [['Десетични · × 1000',['1 kB = 1000 B','1 MB = 1000 kB','1 GB = 1000 MB','1 TB = 1000 GB']],['Двоични · × 1024',['1 KiB = 1024 B','1 MiB = 1024 KiB','1 GiB = 1024 MiB','1 TiB = 1024 GiB']]]){
+      const section=make(ref,'section');make(section,'strong',name);const list=make(section,'ul');rows.forEach(x=>make(list,'li',x));
+    }
+    make(root,'p','Изпробвай 2 kB → B и 2 KiB → B. Сравни резултатите. Накрая преобразувай 3 MiB → KiB и остави тази настройка.');
+    const group=make(root,'div',null,'convert-controls');
+    const amount=make(make(group,'label','Количество'),'input');amount.type='number';amount.min='1';amount.max='1000';amount.step='1';amount.value='2';
+    const selects=['От','Към'].map(label=>{const el=make(make(group,'label',label),'select');Object.keys(units).forEach(u=>make(el,'option',u).value=u);return el;});
+    const [from,to]=selects;from.value='kB';to.value='B';
+    const result=make(root,'output',null,'readout');result.setAttribute('aria-live','polite');
+    const feedback=status(root);
+    const valid=()=>amount.value!==''&&amount.checkValidity();
+    const draw=()=>{feedback.textContent='';if(!valid()){result.textContent='Въведи цяло число от 1 до 1000.';return;}const n=Number(amount.value)*units[from.value]/units[to.value];result.textContent=num(Number(amount.value))+' '+from.value+' = '+(n>0&&n<1e-8?n.toExponential(3):num(n))+' '+to.value;};
+    [amount,from,to].forEach(el=>{el.addEventListener('input',draw);el.addEventListener('change',draw);});draw();
+    return ()=>{const ok=valid()&&Number(amount.value)===3&&from.value==='MiB'&&to.value==='KiB';feedback.textContent=ok?'✓ Правилна настройка на преобразувателя.':'Последната настройка трябва да преобразува 3 MiB в KiB.';feedback.className=ok?'valid':'issue';return ok;};
+  }
+  if(mode==='cargo'){
+    const capacity=6*1024;
+    const files=[
+      ['Телеметрия от датчиците','768 KiB',768,true],
+      ['Снимки на станцията','2 MiB',2048,true],
+      ['Карта на орбитата','1536 KiB',1536,true],
+      ['Дневник на екипажа','1 MiB',1024,false],
+      ['Кратък звуков запис','512 KiB',512,false],
+      ['Видеозапис','2 MiB',2048,false]
+    ];
+    make(root,'p','Капацитет на капсулата: 6 MiB (6144 KiB). Избери трите задължителни файла и възможно най-голям общ размер от допълнителните файлове, без да надвишаваш капацитета.');
+    const controls=files.map(([name,size,kib,required])=>{
+      const row=make(root,'label',null,'cargo-file');
+      const box=make(row,'input');box.type='checkbox';
+      const text=make(row,'span',null,'cargo-name');make(text,'strong',name);make(text,'small',required?'Задължителен':'Допълнителен');
+      make(row,'span',size,'cargo-size');return box;
+    });
+    const track=make(root,'div',null,'capacity-track');track.setAttribute('role','meter');track.setAttribute('aria-label','Използван капацитет в KiB');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax',String(capacity));
+    const fill=make(track,'div',null,'capacity-fill');
+    const output=make(root,'output',null,'readout');output.setAttribute('aria-live','polite');
+    const feedback=status(root);
+    const total=()=>files.reduce((sum,f,i)=>sum+(controls[i].checked?f[2]:0),0);
+    const draw=()=>{const t=total(),free=capacity-t;fill.style.width=Math.min(100,t/capacity*100)+'%';fill.classList.toggle('over',free<0);track.setAttribute('aria-valuenow',String(Math.min(t,capacity)));track.setAttribute('aria-valuetext',num(t)+' KiB от '+num(capacity)+' KiB');output.textContent='Избрано: '+num(t)+' KiB · '+(free>=0?'Свободно: '+num(free)+' KiB':'Над лимита: '+num(-free)+' KiB');feedback.textContent='';};
+    controls.forEach(c=>c.addEventListener('change',draw));
+    button(root,'Изчисти товара',()=>{controls.forEach(c=>c.checked=false);draw();});
+    draw();
+    // Require the maximum feasible optional total, in addition to the three required files.
+    return ()=>{const required=files.every((f,i)=>!f[3]||controls[i].checked);const t=total();const ok=required&&t===5888;if(ok){feedback.textContent='✓ Товарът е оптимално подбран. Остават 256 KiB свободни.';feedback.className='valid';}else{feedback.className='issue';feedback.textContent=!required?'Включи всички задължителни файлове.':t>capacity?'Товарът е прекалено голям. Преобразувай размерите и отстрани неподходящ допълнителен файл.':'Има място за по-голям общ размер от допълнителните файлове. Изпробвай други комбинации.';}return ok;};
+  }
+  return ()=>false;
+}
 function render(host,id){
   const m=entries[id];if(!m)throw Error('Missing workbench: '+id);
   make(host,'p',m.task);
@@ -82,9 +198,25 @@ function render(host,id){
   draw();
   return ()=>valid()&&m.correct(get());
 }
-function stages(id){const m=entries[id];return m?[
+function stages(id){
+if(id===1)return [
+  ['Лаборатория: зареди капсулата','Последната задача на инженера е да опакова всички важни файлове и да използва възможно най-добре наличната памет. Преобразувай MiB в KiB, преди да вземеш решение.', ['g6-units','Избери товара на капсулата.',['cargo']]],
+  ['Финално предизвикателство','Няма нужда от преобразувателя. Използвай правилото 8 бита = 1 B и множителите 1000 и 1024 според означенията. Провери отговорите, за да изпратиш товара.',
+    ['g6-units','Казус 1: подготви съобщението.',['numbers',[
+      ['120 бита = ? B',15,'Раздели на 8.'],
+      ['2 MB = ? kB',2000,'Десетична система: × 1000.'],
+      ['2 MiB = ? KiB',2048,'Двоична система: × 1024.']]]],
+    ['g6-units','Казус 2: носител с 3 MiB свободни; файлове 1 MiB и 768 KiB.',['numbers',[
+      ['Капацитет в KiB',3072,'Преобразувай трите MiB в KiB.'],
+      ['Общо за файловете в KiB',1792,'Прибави 768 към 1024.'],
+      ['Оставащо място в KiB',1280,'Извади общия размер от капацитета.']]]],
+    ['select','Последна проверка.',[
+      ['Кое количество е по-голямо?','1 GiB','1 GB'],
+      ['Как сравняваме два файла с различни единици?','Преобразуваме в една и съща единица','Сравняваме само числата','Сравняваме имената']]]]
+];
+const m=entries[id];return m?[
   ['Практическа лаборатория','Приложи наученото в учебен модел. Променяй настройките и наблюдавай работния преглед. Можеш да опитваш отново.', ['grade6-lab','Изпълни заданието',id]],
   ['Финално предизвикателство','Реши тези два нови казуса самостоятелно. Ако се затрудниш, върни се към вече завършените етапи.', ['select','Избери точния отговор.',m.challenge]]
 ]:[]}
-return {render,stages,entries};
+return {render,renderUnits,stages,entries};
 })();
