@@ -445,9 +445,36 @@ if(id===3)return [
       ['При смяна на клавиатурната подредба символът от даден клавиш може да е различен.','Вярно','Невярно'],
       ['Какво правиш, ако избраният шрифт не показва символ?','Избирам подходящ шрифт и проверявам знака','Поставям сходна произволна буква','Запазвам празното място']]]]
 ];
+if(id===4)return [
+ ['Лаборатория: завърши афиша','Използвай едновременно размер и обтичане. Наблюдавай как текстът се пренарежда.', ['g6-pictures','Намали снимката до 50% по двете измерения и постави вдясно с обтичане Квадрат.',['final']]],
+ ['Финално предизвикателство','Приложи знанията в два нови документа.',
+ ['select','Казус 1: училищен вестник.',[['Снимка от D:','Вмъкване от файл','Вмъкване на таблица'],['Текстът трябва да обикаля снимката','Квадрат','Пред текста'],['Ширина 12 cm, височина 8 cm, мащаб 50%','6 cm × 4 cm','6 cm × 8 cm']]],
+ ['select','Казус 2: покана за концерт.',[['Илюстрация от готова колекция','Библиотека','Клавиатура'],['Празен край на снимката','Изрязване','Разтягане'],['Описание за екранен четец','Алтернативен текст','Име на шрифта']]]]
+];
 const m=entries[id];return m?[
   ['Практическа лаборатория','Приложи наученото в учебен модел. Променяй настройките и наблюдавай работния преглед. Можеш да опитваш отново.', ['grade6-lab','Изпълни заданието',id]],
   ['Финално предизвикателство','Реши тези два нови казуса самостоятелно. Ако се затрудниш, върни се към вече завършените етапи.', ['select','Избери точния отговор.',m.challenge]]
 ]:[]}
-return {render,renderUnits,renderArchive,renderSymbols,stages,entries};
+
+function renderPictures(host,values){
+  const [mode,target,position]=values;
+  const make=(p,t,v)=>{const e=document.createElement(t);if(v!==undefined)e.textContent=v;p.append(e);return e;};
+  const select=(label,opts)=>{const l=make(host,'label',label);const e=make(l,'select');opts.forEach(v=>{make(e,'option',v).value=v;});return e;};
+  const range=(label,min,max,initial)=>{const l=make(host,'label',label);const e=make(l,'input');e.type='range';e.min=min;e.max=max;e.step=5;e.value=initial;const out=make(l,'output',initial+'%');e.addEventListener('input',()=>out.textContent=e.value+'%');return e;};
+  const controls=[];
+  let source,image,width,height,wrap,pos,crop,lock;
+  if(mode==='source'){source=select('Източник',['Избери','От файл','Библиотека']);image=select('Изображение',['Избери']);controls.push(source,image);source.addEventListener('change',()=>{image.replaceChildren();(['Избери',...(source.value==='От файл'?['Пейзаж','Сграда']:source.value==='Библиотека'?['Листо','Звезда']:[])]).forEach(v=>make(image,'option',v).value=v);});}
+  if(mode==='size'||mode==='final'){width=range('Ширина',25,100,100);height=range('Височина',25,100,100);const l=make(host,'label');lock=make(l,'input');lock.type='checkbox';lock.checked=true;l.append(' Запази пропорциите');controls.push(width,height,lock);for(const [a,b] of [[width,height],[height,width]])a.addEventListener('input',()=>{if(lock.checked){b.value=a.value;b.parentElement.querySelector('output').textContent=b.value+'%';}});}
+  if(mode==='wrap'||mode==='final'){wrap=select('Обтичане',['В ред с текста','Квадрат','Пред текста','Зад текста']);pos=select('Позиция',['Вляво','Вдясно']);controls.push(wrap,pos);}
+  if(mode==='crop'){crop=range('Изрязване отляво',0,40,0);controls.push(crop);}
+  const paper=make(host,'section');paper.style.cssText='background:#fff;color:#203047;padding:16px;border-radius:8px;max-width:440px;margin:12px auto;min-height:180px;position:relative;overflow:hidden';
+  const status=make(host,'p');status.setAttribute('role','status');
+  const draw=()=>{paper.replaceChildren();make(paper,'h3','Музей на природата');const kind=image?image.value:'Пейзаж';const w=Number(width?.value||100),h=Number(height?.value||100),c=Number(crop?.value||0);const figure=make(paper,'div');figure.style.cssText='width:'+Math.round(160*w/100*(1-c/100))+'px;height:'+Math.round(100*h/100)+'px;max-width:100%;overflow:hidden;margin:6px;border-radius:4px;';if(kind!=='Избери'){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox',c*1.6+' 0 '+(160-c*1.6)+' 100');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('width','100%');svg.setAttribute('height','100%');svg.setAttribute('role','img');svg.setAttribute('aria-label',kind);const shape=(tag,attrs)=>{const el=document.createElementNS(svg.namespaceURI,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v));svg.append(el);};shape('rect',{width:160,height:100,fill:'#b9e2f5'});if(kind==='Пейзаж'){shape('circle',{cx:125,cy:22,r:12,fill:'#f8c64d'});shape('path',{d:'M0 85 L48 20 L86 75 L112 42 L160 85 V100 H0Z',fill:'#43866b'});shape('path',{d:'M0 82 Q80 60 160 85 V100 H0Z',fill:'#87b65c'});}else if(kind==='Листо'){shape('path',{d:'M25 75 Q25 10 135 15 Q140 90 25 75Z',fill:'#31834c'});shape('path',{d:'M15 88 L115 30',stroke:'#e1f3b6','stroke-width':4});}else if(kind==='Сграда'){shape('rect',{x:40,y:30,width:80,height:70,fill:'#b77755'});shape('rect',{x:70,y:60,width:20,height:40,fill:'#654735'});}else{shape('path',{d:'M80 10 L94 40 L130 40 L102 63 L112 95 L80 75 L48 95 L58 63 L30 40 L66 40Z',fill:'#f8c64d'});}figure.append(svg);}else figure.hidden=true;
+  const wrapping=wrap?.value||'В ред с текста';if(wrapping==='Квадрат')figure.style.float=pos.value==='Вдясно'?'right':'left';if(wrapping==='Пред текста'||wrapping==='Зад текста'){figure.style.position='absolute';figure.style.top='65px';figure.style[pos.value==='Вдясно'?'right':'left']='12px';figure.style.opacity=wrapping==='Зад текста'?'.23':'1';if(wrapping==='Пред текста')figure.style.zIndex='2';}
+  const p=make(paper,'p','Добре дошли на изложбата! Ще откриете планини, гори и удивителни растения. Разгледайте нашата колекция.');p.style.position='relative';make(paper,'p','Очакваме ви в събота.');status.textContent=kind==='Избери'?'Избери изображение.':('Изображение: '+kind+' · '+w+'% × '+h+'%'+(w===h?' · запазени пропорции':' · нарушени пропорции')+(crop?' · изрязване '+c+'%':''));};
+  controls.forEach(e=>{e.addEventListener('input',draw);e.addEventListener('change',draw);});draw();
+  const hint=make(host,'details');make(hint,'summary','Подсказка');make(hint,'p',mode==='source'?'Избери първо източника, после изображението.':mode==='size'?'Остави пропорциите заключени и промени ширината.':mode==='crop'?'Плъзгачът скрива част от левия край.':'Избери обтичане и позиция според условието.');
+  return ()=>mode==='source'?source.value===target&&image.value===position:mode==='size'?Number(width.value)===target&&Number(height.value)===target:mode==='wrap'?wrap.value===target&&pos.value===position:mode==='crop'?Number(crop.value)===target: Number(width.value)===50&&Number(height.value)===50&&wrap.value==='Квадрат'&&pos.value==='Вдясно';
+}
+return {render,renderUnits,renderArchive,renderSymbols,renderPictures,stages,entries};
 })();
