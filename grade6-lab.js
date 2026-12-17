@@ -268,6 +268,96 @@ function renderArchive(host,values){
   return ()=>false;
 }
 
+/* Topic 2.1: original teaching keyboard, symbol library and editable text. */
+function renderSymbols(host,values){
+  const [mode,payload,rows]=values;
+  const css=make(host,'style');css.textContent=
+    '.g6s{display:grid;gap:12px;min-width:0}.g6s p{margin:4px 0;color:#dce7f7}.g6s .symbols-panel{padding:12px;background:#18263c;border:1px solid #536985;border-radius:12px;min-width:0}.g6s .symbols-panel p{overflow-wrap:anywhere}.g6s .symbol-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.g6s .symbol-filter{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.g6s .symbol-filter button[aria-pressed=true],.g6s .symbol-shift[aria-pressed=true]{background:#244b4a;color:#c5fff1;border:2px solid #72dacd}.g6s .symbol-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,84px),1fr));gap:7px}.g6s .symbol-key{display:grid;place-items:center;gap:3px;white-space:normal;min-width:0;min-height:58px;padding:7px;text-align:center}.g6s .symbol-key strong{font:700 1.4rem system-ui;line-height:1.3}.g6s .symbol-key small{font:400 .78rem system-ui;color:#dce7f7;overflow-wrap:anywhere}.g6s .symbol-target{font:700 clamp(1.7rem,5vw,2.4rem) system-ui;color:#a6f4d8;text-align:center;padding:12px;background:#0e192c;border-radius:10px}.g6s .symbol-keyboard{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.g6s .symbol-keyboard button{min-width:0;min-height:56px;padding:4px;text-align:center;font:700 1rem system-ui;display:grid;place-items:center;gap:3px}.g6s .symbol-keyboard button small{color:#dce7f7;font-size:.8rem}.g6s .symbol-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,100px);gap:8px;align-items:center}.g6s .symbol-field input{width:100%;min-width:0;text-align:center;font-size:1.25rem}.g6s .symbol-field input:focus,.g6s textarea:focus{outline:2px solid #72dacd;outline-offset:2px}.g6s .symbol-editor{display:grid;gap:6px}.g6s textarea{width:100%;min-height:150px;resize:vertical;box-sizing:border-box;font:400 1rem/1.7 system-ui;background:#0e192c;color:#eef6ff;border:1px solid #7893ab;border-radius:8px;padding:10px;overflow-wrap:normal}.g6s .symbol-preview{white-space:pre-wrap;overflow-wrap:anywhere;font:400 1rem/1.7 system-ui;min-height:60px;background:#e8f0f7;color:#19283b;border-radius:8px;padding:14px}.g6s .symbol-line-results{display:grid;gap:6px;padding-left:1.5rem;margin:4px 0}.g6s .symbol-valid{color:#a6f4d8}.g6s .symbol-issue{color:#ffd49a}.g6s [aria-invalid=true]{border:2px solid #e8a36f}.g6s details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}@media(max-width:480px){.g6s .symbol-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,74px),1fr))}.g6s .symbol-field{grid-template-columns:1fr}.g6s .symbol-field input{width:100px}}';
+  const root=make(host,'div',null,'g6s');
+  const status=(parent)=>{const p=make(parent,'p');p.setAttribute('role','status');return p};
+  const say=(node,msg,valid)=>{node.textContent=msg;node.className=valid?'symbol-valid':'symbol-issue'};
+  const categories=[
+    ['Кавички и тирета', [['„','отварящи кавички'],['“','затварящи кавички'],['–','тире'],['—','дълго тире'],['-','дефис'],['…','многоточие']]],
+    ['Математика и мерни единици',[['×','умножение'],['÷','деление'],['−','минус'],['±','плюс-минус'],['°','градус'],['½','една втора'],['²','на квадрат'],['%','процент']]],
+    ['Други символи',[['€','евро'],['©','авторско право'],['®','регистрирана марка'],['№','номер'],['§','параграф'],['@','знак в имейл'],['#','решетка']]]
+  ];
+  function library(insert){
+    const panel=make(root,'details',null,'symbols-panel');
+    make(panel,'summary','Вмъкване на символ');
+    make(panel,'p','Избери категория и натисни точния символ.');
+    const filter=make(panel,'div',null,'symbol-filter'),grid=make(panel,'div',null,'symbol-grid');
+    const groups=['Всички',...categories.map(c=>c[0])];let category='Всички';
+    const filters=groups.map(name=>button(filter,name,()=>{category=name;draw()}));
+    function draw(){
+      filters.forEach((b,i)=>b.setAttribute('aria-pressed',String(groups[i]===category)));
+      grid.replaceChildren();
+      for(const [,symbols] of categories.filter(c=>category==='Всички'||c[0]===category)){
+        for(const [glyph,name] of symbols){const key=button(grid,'',()=>insert(glyph));key.classList.add('symbol-key');make(key,'strong',glyph);make(key,'small',name);key.setAttribute('aria-label',glyph+' — '+name);}
+      }
+    }
+    draw();return panel;
+  }
+  if(mode==='keyboard'){
+    const keys=[['1','!'],['2','@'],['3','#'],['4','$'],['5','%'],['6','^'],['7','&'],['8','*'],['9','('],['0',')']];
+    const rounds=[['Имейл адрес','@'],['Промоция в проценти','%'],['Номер на тема с решетка','#'],['Амперсанд (знак за „и“)','&'],['Удивителен знак','!'],['Затваряща скоба',')']];
+    let round=0,shift=false;
+    make(root,'p','В учебния модел изпробвай Shift и клавиша от горния ред. Написаното се проверява веднага; при грешка опитай пак. Моделът е по английска US подредба.');
+    const panel=make(root,'div',null,'symbols-panel'),prompt=make(panel,'p'),target=make(panel,'div',null,'symbol-target');target.setAttribute('aria-live','polite');
+    const toggle=button(panel,'Shift: изключен',()=>{shift=!shift;draw()});toggle.classList.add('symbol-shift');
+    const keyboard=make(panel,'div',null,'symbol-keyboard'),feedback=status(panel);
+    const controls=keys.map(([normal,upper])=>{
+      const key=button(keyboard,'',()=>{
+        if(round>=rounds.length)return;const entered=shift?upper:normal,expected=rounds[round][1];shift=false;
+        if(entered===expected){round++;say(feedback,'✓ Въведено: '+entered,true);}
+        else say(feedback,'Въведе '+entered+'. Потърси '+expected+' на горния ред и включи Shift.',false);
+        draw();
+      });
+      make(key,'strong',upper);make(key,'small',normal);return key;
+    });
+    function draw(){const finished=round===rounds.length;prompt.textContent=finished?'Всички 6 знака са въведени.':'Знак '+(round+1)+' от '+rounds.length+' · '+rounds[round][0];target.textContent=finished?'✓':rounds[round][1];toggle.textContent=shift?'Shift: включен':'Shift: изключен';toggle.setAttribute('aria-pressed',String(shift));toggle.disabled=finished;controls.forEach((b,i)=>{b.setAttribute('aria-label','Клавиш '+keys[i][0]+', въвежда '+(shift?keys[i][1]:keys[i][0]));b.disabled=finished;});}
+    draw();
+    return ()=>{const ok=round===rounds.length;if(!ok)say(feedback,'Въведи всички знаци, преди да продължиш.',false);return ok;};
+  }
+  if(mode==='fields'){
+    make(root,'p','Докосни или щракни в поле, после въведи само един знак. Можеш да използваш библиотеката под задачата.');
+    let active=0;const controls=payload.map(([label,answer,hint],i)=>{
+      const card=make(root,'div',null,'symbols-panel');
+      const row=make(card,'label',label,'symbol-field'),input=make(row,'input');input.type='text';input.autocomplete='off';input.spellcheck=false;input.maxLength=8;input.placeholder='Знак';
+      const msg=status(card);input.addEventListener('focus',()=>{active=i;activeLabel.textContent='Избрано поле: '+label;});
+      input.addEventListener('input',()=>{msg.textContent='';input.removeAttribute('aria-invalid')});
+      return {input,answer,hint,msg,label};
+    });
+    const activeLabel=make(root,'p','Избрано поле: '+payload[0][0]);activeLabel.setAttribute('aria-live','polite');
+    library(glyph=>{const control=controls[active];control.input.value=glyph;control.input.focus();control.msg.textContent='';control.input.removeAttribute('aria-invalid');});
+    return ()=>controls.map(({input,answer,hint,msg})=>{const ok=input.value.normalize('NFC').trim()===answer;input.setAttribute('aria-invalid',String(!ok));say(msg,ok?'✓ Вярно':hint,ok);return ok}).every(Boolean);
+  }
+  if(mode==='editor'){
+    const initial=payload;
+    make(root,'p','Редактирай черновата ред по ред. Постави курсора или маркирай грешния знак, след което напиши или вмъкни правилния. Пази редовете, думите и числата. Няма достъп до истинските файлове на устройството.');
+    const label=make(root,'label','Редактор на черновата','symbol-editor');
+    const editor=make(label,'textarea');editor.value=initial;editor.rows=Math.max(4,rows.length+1);editor.maxLength=2400;editor.spellcheck=false;
+    library(glyph=>{const start=editor.selectionStart,end=editor.selectionEnd;editor.focus();editor.setRangeText(glyph,start,end,'end');refresh()});
+    const preview=make(root,'div',null,'symbols-panel');make(preview,'strong','Предварителен преглед');
+    const paper=make(preview,'div',null,'symbol-preview');
+    const results=make(root,'ol',null,'symbol-line-results');results.setAttribute('aria-live','polite');
+    const message=status(root);
+    function refresh(){paper.textContent=editor.value;results.replaceChildren();message.textContent='';editor.removeAttribute('aria-invalid');}
+    editor.addEventListener('input',refresh);
+    button(root,'Върни черновата',()=>{editor.value=initial;refresh();});
+    refresh();
+    return ()=>{
+      const actual=editor.value.normalize('NFC').replace(/[\u00a0\u202f]/g,' ').replace(/\r\n?/g,'\n').split('\n');
+      results.replaceChildren();
+      const okRows=rows.map(([expected,hint],i)=>{
+        const ok=actual[i]===expected;const item=make(results,'li');say(item,'Ред '+(i+1)+': '+(ok?'✓ Вярно':hint),ok);return ok;
+      }).every(Boolean);
+      const ok=okRows&&actual.length===rows.length;
+      editor.setAttribute('aria-invalid',String(!ok));say(message,ok?'✓ Текстът е коригиран.':actual.length!==rows.length?'Запази точно '+rows.length+' реда, без допълнителни празни редове.':'Поправи отбелязаните редове и провери отново.',ok);return ok;
+    };
+  }
+  return ()=>false;
+}
+
 function render(host,id){
   const m=entries[id];if(!m)throw Error('Missing workbench: '+id);
   make(host,'p',m.task);
@@ -330,9 +420,34 @@ if(id===2)return [
       ['Кое копие е по-подходящо срещу повреда на вътрешния SSD?','Проверено копие върху отделен външен носител','Копие на друг дял на същия SSD','Копие в RAM']]] ,
     ['order','Разпредели действията за предаване на домашната работа.',['Запазвам редактируемия оригинал','Експортирам PDF копие','Проверявам дали PDF се отваря','Копирам проверения файл на отделния носител']]]
 ];
+if(id===3)return [
+  ['Лаборатория: възстанови поканата','Сега си главен редактор. Черновата е получена от клуба, но в нея има грешни символи, кавички, дефиси и интервали. Поправи всичките шест реда. В библиотеката има всички необходими символи. Предварителният преглед се обновява при всяка промяна.',
+    ['g6-symbols','Възстанови поканата за „Ден на откритията“. Използвай българските кавички, тире – в заглавието, дефис в по-бързо, знаците °, №, ×, € и ©. Добави правилните интервали.',['editor',
+      'Покана-"Ден на откритията"\nЗала N 4 ,етаж 2.\nТемпература:22oC.\nЕла по - бързо! Задача: 4 x 6 = 24.\nВход:2€ .\n(C) Клуб "Открития"',
+      [
+        ['Покана – „Ден на откритията“','Заглавие: тире с по един интервал от двете му страни и български кавички.'],
+        ['Зала № 4, етаж 2.','Замени N с №. Без интервал пред запетаята, с интервал след нея.'],
+        ['Температура: 22 °C.','Интервал след двоеточието и между числото и °C.'],
+        ['Ела по-бързо! Задача: 4 × 6 = 24.','Дефис без интервали и математически знак × вместо x.'],
+        ['Вход: 2 €.','Интервал след двоеточието и пред €. Без интервал пред точката.'],
+        ['© Клуб „Открития“','Един символ © вместо (C) и правилните български кавички.']
+      ]]]],
+  ['Финално предизвикателство','Редактирай нови кратки примерни текстове от ученическия вестник. Провери символа и смисъла му, като използваш наученото в мисията.',
+    ['g6-symbols','Финална редакция: замени неточните знаци и оправи интервалите.',['editor',
+      '"Наука за всички"\nОпит N7: 9 x 3 = 27.\nТемпература:30oC. Вход:4€.',
+      [
+        ['„Наука за всички“','Нужни са български кавички.'],
+        ['Опит № 7: 9 × 3 = 27.','Избери знаците за номер и умножение. Остави интервал след №.'],
+        ['Температура: 30 °C. Вход: 4 €.','Провери градуса, еврото и интервалите.']
+      ]]],
+    ['select','Последна проверка.',[
+      ['Как въвеждаш знак, който липсва на клавиатурата?','Чрез библиотеката със символи','Изтривам целия текст','Променям формата на файла'],
+      ['При смяна на клавиатурната подредба символът от даден клавиш може да е различен.','Вярно','Невярно'],
+      ['Какво правиш, ако избраният шрифт не показва символ?','Избирам подходящ шрифт и проверявам знака','Поставям сходна произволна буква','Запазвам празното място']]]]
+];
 const m=entries[id];return m?[
   ['Практическа лаборатория','Приложи наученото в учебен модел. Променяй настройките и наблюдавай работния преглед. Можеш да опитваш отново.', ['grade6-lab','Изпълни заданието',id]],
   ['Финално предизвикателство','Реши тези два нови казуса самостоятелно. Ако се затрудниш, върни се към вече завършените етапи.', ['select','Избери точния отговор.',m.challenge]]
 ]:[]}
-return {render,renderUnits,renderArchive,stages,entries};
+return {render,renderUnits,renderArchive,renderSymbols,stages,entries};
 })();

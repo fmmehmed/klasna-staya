@@ -21,6 +21,7 @@
     if (type === 'grade6-lab') return grade6Lab.render(answers, values);
     if (type === 'g6-units') return grade6Lab.renderUnits(answers, values);
     if (type === 'g6-archive') return grade6Lab.renderArchive(answers, values);
+    if (type === 'g6-symbols') return grade6Lab.renderSymbols(answers, values);
     if (type === 'code') {
       const [source, exercise] = values;
       make(make(answers, 'pre'), 'code', source);
@@ -427,7 +428,7 @@
       };
     }
     const key = (software ? 'klasna-staya/software10/v1/' : csharp ? 'klasna-staya/csharp/v1/' :
-      'klasna-staya/adventure' + grade + (route && grade === '6' && (id === 1 || id === 2) ? '/v2/' : '/v1/')) + id;
+      'klasna-staya/adventure' + grade + (route && grade === '6' && (id === 1 || id === 2 || id === 3) ? '/v2/' : '/v1/')) + id;
     let done = 0;
     try {
       const value = Number(localStorage.getItem(key));
@@ -458,6 +459,7 @@
       make(guide, 'p', 'Всичко в мисията работи в браузъра. Допълнителните задачи в истински програми са достъпни под урока.');
       if (id === 1) make(guide, 'p', 'Предвиди около 30–35 минути. Работи последователно: битове и байтове, преобразуване, сравняване, капацитет и избор на файлове.');
       else if (id === 2) make(guide, 'p', 'Предвиди около 30–35 минути. Разгледай операционните системи и носителите, изследвай файловете, експортирай покана и създай проверено резервно копие.');
+      else if (id === 3) make(guide, 'p', 'Предвиди около 30–35 минути. Упражни клавиатурата, библиотеката със символи и редактирането на текст. Накрая възстанови цяла покана.');
     }
     if (professional) {
       const guide = make(root, 'details', '', 'quest-guide');
