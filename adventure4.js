@@ -18,6 +18,7 @@
     const [type, instruction, values] = task;
     make(host, 'h3', instruction);
     const answers = make(host, 'div', '', 'quest-answers');
+    if (type === 'grade6-lab') return grade6Lab.render(answers, values);
     if (type === 'code') {
       const [source, exercise] = values;
       make(make(answers, 'pre'), 'code', source);
@@ -395,6 +396,7 @@
     const consoleAnswer = csharp && optional.querySelector('#cs-answer')?.closest('.topic-content')
       ?.querySelector('.topic-solutions');
     const stages = [...missionStages];
+    if (route && grade === '6') stages.push(...grade6Lab.stages(id));
     if (consoleExample && consoleAnswer) {
       stages.push([
         'Проверка с конзолен пример',
@@ -446,6 +448,13 @@
     make(heading, 'p', grade + '. клас · ' + topicTitle);
     make(heading, 'h1', title);
     make(heading, 'p', intro);
+    if (route && grade === '6') {
+      const guide = make(root, 'details', '', 'quest-guide');
+      make(guide, 'summary', 'Как ще работим');
+      guide.open = done === 0;
+      make(guide, 'p', 'Прочети краткото обяснение и реши задачите във всеки етап. При грешка опитай отново. След основните упражнения ще работиш с практическа симулация и ще решиш два нови казуса. Напредъкът се запазва в този браузър.');
+      make(guide, 'p', 'Всичко в мисията работи в браузъра. Допълнителните задачи в истински програми са достъпни под урока.');
+    }
     if (professional) {
       const guide = make(root, 'details', '', 'quest-guide');
       make(guide, 'summary', 'Какво трябва да знаеш и как да започнеш');
@@ -495,6 +504,12 @@
     const count = make(journal, 'p');
     const list = make(journal, 'ol');
     make(journal, 'p', 'Дневникът се пази в този браузър.');
+    if (route && grade === '6') button(journal, 'Започни отначало', () => {
+      if (!confirm('Да изчистим ли напредъка само за този урок?')) return;
+      done = 0;
+      try { localStorage.removeItem(key); } catch {}
+      draw(0, true);
+    });
     root.append(optional);
 
     const topicPrefix = software ? '#software10-' : csharp ? '#csharp-topic-' : '#resource-' + grade + '-';
@@ -525,6 +540,10 @@
       if (moveFocus) label.focus();
       if (!stage) {
         make(panel, 'p', ending);
+        if (route && grade === '6') {
+          make(panel, 'p', '✓ Завърши всички ' + stages.length + ' етапа, включително лабораторията и финалната проверка.');
+          if (nextTopic) { const next = make(panel, 'a', 'Следваща тема →', 'play-link'); next.href = nextTopic.getAttribute('href'); }
+        }
         const link = make(panel, 'a', 'Към списъка с теми');
         link.href = backLink?.getAttribute('href') || (software ? '#software10' : csharp ? '#csharp' : '#' + grade);
         return;
