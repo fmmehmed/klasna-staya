@@ -166,6 +166,108 @@ function renderUnits(host,values){
   }
   return ()=>false;
 }
+/* Topic 1.2: interactive simulations of a school archive. All files are fictional. */
+function renderArchive(host,values){
+  const [mode,payload,choices]=values;
+  const css=make(host,'style');css.textContent=
+    '.g6a{display:grid;gap:12px;min-width:0}.g6a p{margin:4px 0;color:#dce7f7}.g6a .archive-card{padding:10px 12px;border:1px solid #536985;border-radius:10px;background:#18263c;min-width:0;overflow-wrap:anywhere}.g6a .archive-row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}.g6a .archive-row select{max-width:100%;min-width:0;flex:0 1 235px}.g6a .archive-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.g6a .archive-tools button{max-width:100%;white-space:normal}.g6a .archive-view{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}.g6a .archive-view.details{grid-template-columns:1fr}.g6a .archive-file{display:grid;gap:5px;text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:54px}.g6a .archive-file[aria-pressed=true]{border:2px solid #72dacd;background:#244b4a;color:#c5fff1}.g6a .archive-file small{font-weight:400;color:#dce7f7}.g6a .archive-output{padding:12px;background:#0e192c;border:1px solid #536985;border-radius:10px;overflow-wrap:anywhere;color:#dce7f7}.g6a .archive-valid{color:#a6f4d8}.g6a .archive-issue{color:#ffd49a}.g6a .archive-check{padding:9px 12px;border:1px solid #536985;background:#18263c;border-radius:9px;display:flex;gap:9px;align-items:center;min-height:44px}.g6a .archive-check:has(input:checked){border-color:#72dacd;background:#1f3a43}.g6a .archive-track{height:16px;background:#31465f;border-radius:12px;border:1px solid #7893ab;overflow:hidden}.g6a .archive-fill{height:100%;background:#53cbb5;transition:width .25s}.g6a .archive-fill.over{background:#e8a36f}@media(max-width:480px){.g6a .archive-row{align-items:flex-start;flex-direction:column}.g6a .archive-row select{flex:auto;width:100%}}@media(prefers-reduced-motion:reduce){.g6a .archive-fill{transition:none}}';
+  const root=make(host,'div',null,'g6a');
+  const status=(parent)=>{const p=make(parent,'p');p.setAttribute('role','status');return p};
+  const say=(node,msg,ok)=>{node.textContent=msg;node.className=ok?'archive-valid':'archive-issue'};
+  const select=(parent,label,options)=>{const row=make(parent,'label',label,'archive-row');const el=make(row,'select');make(el,'option','Избери').value='';options.forEach(v=>make(el,'option',v).value=v);return el};
+  const files=[
+    ['📄','pokana.docx','Текстов документ','120 KiB'],
+    ['📷','galeria.jpg','Изображение','2 MiB'],
+    ['🎧','intervyu.mp3','Звук','4 MiB'],
+    ['🎬','izlozhba.mp4','Видео','28 MiB'],
+    ['▤','programa.pptx','Презентация','3 MiB']
+  ];
+  if(mode==='classify'){
+    const cards=payload.map(([icon,name,answer,hint])=>{
+      const card=make(root,'div',null,'archive-card');
+      const el=select(card,icon+' '+name,choices);
+      const feedback=status(card);
+      el.addEventListener('change',()=>feedback.textContent='');
+      return {el,answer,hint,feedback};
+    });
+    return ()=>cards.map(({el,answer,hint,feedback})=>{const ok=el.value===answer;say(feedback,ok?'✓ Вярно':(el.value?'Провери: ':'Избери категория. ')+hint,ok);return ok;}).every(Boolean);
+  }
+  if(mode==='explorer'){
+    make(root,'p','Учебен файлов мениджър. Покажи разширенията на файловете. Превключи на изглед „Подробности“ и отвори свойствата на звуковия запис и на презентацията.');
+    make(root,'div','📁 D:\\Изложба','archive-output');
+    const tools=make(root,'div',null,'archive-tools');
+    const extLabel=make(tools,'label','Показване на файловите разширения','archive-check');const ext=make(extLabel,'input');ext.type='checkbox';
+    const view=select(tools,'Изглед',['Големи икони','Подробности']);view.value='Големи икони';
+    const grid=make(root,'div',null,'archive-view');
+    const properties=make(root,'div','Избери файл, за да провериш свойствата му.','archive-output');properties.setAttribute('aria-live','polite');
+    let chosen=-1;const inspected=new Set();
+    const props=button(root,'Свойства (Properties)',()=>{
+      if(chosen<0)return;
+      const [icon,name,type,size]=files[chosen];
+      properties.replaceChildren();make(properties,'strong',icon+' '+name);make(properties,'p','Тип: '+type);make(properties,'p','Размер: '+size);make(properties,'p','Местоположение: D:\\Изложба');
+      inspected.add(chosen);
+    });
+    const check=status(root);
+    const draw=()=>{
+      grid.replaceChildren();grid.className='archive-view'+(view.value==='Подробности'?' details':'');
+      files.forEach(([icon,name,type,size],i)=>{
+        const displayed=ext.checked?name:name.slice(0,name.lastIndexOf('.'));
+        const control=button(grid,icon+' '+displayed,()=>{chosen=i;properties.textContent='Избрано: '+displayed+'. Отвори „Свойства“. ';draw();});
+        control.classList.add('archive-file');control.setAttribute('aria-pressed',String(i===chosen));if(view.value==='Подробности')make(control,'small',type+' · '+size);
+      });
+      props.disabled=chosen<0;check.textContent='';
+    };
+    ext.addEventListener('change',draw);view.addEventListener('change',draw);draw();
+    return ()=>{const ok=ext.checked&&view.value==='Подробности'&&inspected.has(2)&&inspected.has(4);say(check,ok?'✓ Прегледани са нужните файлове.':!ext.checked?'Покажи файловите разширения.':view.value!=='Подробности'?'Избери изглед „Подробности“.':'Отвори „Свойства“ на intervyu.mp3 и programa.pptx.',ok);return ok;};
+  }
+  if(mode==='export'){
+    make(root,'p','Оригиналът е pokana.docx. Нужно е отделно копие във формат PDF, което читателите действително могат да отворят. Изпробвай преименуване и експортиране. След създаване на копие го отвори.');
+    make(root,'div','📄 Оригинал: pokana.docx · формат DOCX (запазен)','archive-output');
+    const choice=select(root,'Действие',['Преименуване на копие','Експортиране като PDF','Копиране без преобразуване']);
+    const preview=make(root,'div','Още няма копие.','archive-output');preview.setAttribute('aria-live','polite');
+    const result=status(root);let generated='',verified=false;
+    const generate=button(root,'Създай копие',()=>{
+      verified=false;generated=choice.value;
+      if(!generated){say(result,'Избери действие.',false);open.disabled=true;return;}
+      preview.textContent=generated==='Експортиране като PDF'?'📄 pokana.pdf · действителен формат PDF':generated==='Преименуване на копие'?'📄 pokana.pdf · действителен формат DOCX (не съответства на името)':'📄 pokana_kopie.docx · действителен формат DOCX';
+      result.textContent='';open.disabled=false;
+    });
+    const open=button(root,'Отвори копието като PDF',()=>{
+      verified=generated==='Експортиране като PDF';
+      say(result,verified?'✓ PDF преглед: ДОБРЕ ДОШЛИ НА ИЗЛОЖБАТА! Оригиналът е запазен.':'Копието не е във формат PDF. Промени действието и опитай отново.',verified);
+    });
+    open.disabled=true;
+    choice.addEventListener('change',()=>{generated='';verified=false;open.disabled=true;preview.textContent='Изпълни новото действие, за да създадеш копие.';result.textContent='';});
+    return ()=>{const ok=generated==='Експортиране като PDF'&&verified;say(result,ok?'✓ PDF копието се отваря.':generated==='Експортиране като PDF'?'Отвори създаденото копие за проверка.':'Избери експортиране като PDF. Самото преименуване не сменя формата.',ok);return ok;};
+  }
+  if(mode==='backup'){
+    const archiveFiles=[['📄','pokana.pdf',1,true],['📷','galeria.jpg',2,true],['🎬','izlozhba.mp4',28,true],['📝','stara_chernova.txt',1,false]];
+    make(root,'p','На D: има три окончателни файла и стара чернова. Архивирай само окончателните (31 MiB) на отделен носител. Избери устройство, копирай и провери отварянето на всяко копие. Оригиналите остават на D:.');
+    const boxes=archiveFiles.map(([icon,name,size,required])=>{const label=make(root,'label',null,'archive-check');const input=make(label,'input');input.type='checkbox';make(label,'span',icon+' '+name+' · '+size+' MiB · '+(required?'окончателен':'стара чернова'));return input});
+    const options=['Друг дял C: (същия физически SSD) · 500 MiB','USB флаш памет · 16 MiB','Външен SSD · 64 MiB'];
+    const target=select(root,'Цел за копиране',options);
+    const capacity=[500,16,64],output=make(root,'div',null,'archive-output');output.setAttribute('aria-live','polite');
+    const track=make(root,'div',null,'archive-track');const fill=make(track,'div',null,'archive-fill');track.setAttribute('aria-hidden','true');
+    const copies=make(root,'div',null,'archive-output');copies.textContent='Няма създадени копия.';
+    const result=status(root);let copied=[],verified=new Set(),destination=-1;
+    const total=()=>archiveFiles.reduce((s,f,i)=>s+(boxes[i].checked?f[2]:0),0);
+    const draw=()=>{const t=total(),d=options.indexOf(target.value),c=capacity[d];output.textContent='Избрани: '+t+' MiB'+(d<0?' · избери носител': ' · свободни преди копиране: '+c+' MiB · '+(t<=c?'побира се':'не се побира'));fill.style.width=d<0?'0%':Math.min(100,t/c*100)+'%';fill.classList.toggle('over',d>=0&&t>c);};
+    const clear=()=>{copied=[];verified.clear();destination=-1;copies.textContent='Няма създадени копия.';result.textContent='';draw()};
+    boxes.forEach(b=>b.addEventListener('change',clear));target.addEventListener('change',clear);
+    button(root,'Копирай избраните файлове',()=>{
+      verified.clear();copied=[];destination=options.indexOf(target.value);copies.replaceChildren();
+      if(destination<0||!total()||total()>capacity[destination]){copies.textContent='Копиране не е извършено.';say(result,'Избери файлове и носител с достатъчно място.',false);return;}
+      copied=archiveFiles.map((_,i)=>i).filter(i=>boxes[i].checked);
+      make(copies,'p','Копия в избраната цел (оригиналите са запазени):');
+      for(const i of copied){const control=button(copies,'Отвори '+archiveFiles[i][1],()=>{verified.add(i);control.textContent='✓ Проверен: '+archiveFiles[i][1];control.disabled=true;say(result,'Проверени копия: '+verified.size+' от '+copied.length,true);});control.classList.add('archive-file');}
+      say(result,'Копирани файлове: '+copied.length+'. Провери всяко копие.',true);
+    });
+    draw();
+    return ()=>{const right=destination===2&&copied.length===3&&[0,1,2].every(i=>copied.includes(i));const ok=right&&verified.size===3;say(result,ok?'✓ Трите окончателни файла са копирани на отделен носител и проверени.':destination!==2?'Нужен е отделен носител с достатъчно свободно място.':!right?'Копирай точно трите окончателни файла.':'Отвори за проверка всяко от трите копия.',ok);return ok;};
+  }
+  return ()=>false;
+}
+
 function render(host,id){
   const m=entries[id];if(!m)throw Error('Missing workbench: '+id);
   make(host,'p',m.task);
@@ -214,9 +316,23 @@ if(id===1)return [
       ['Кое количество е по-голямо?','1 GiB','1 GB'],
       ['Как сравняваме два файла с различни единици?','Преобразуваме в една и съща единица','Сравняваме само числата','Сравняваме имената']]]]
 ];
+if(id===2)return [
+  ['Лаборатория: възстанови архива','Резервното копие предпазва от загуба на оригинала, ако е на отделен физически носител. Копирането не изтрива оригинала. Провереното копие трябва действително да се отваря. Използвай учебния модел, без достъп до истинските файлове на устройството.', ['g6-archive','Подготви резервния архив.',['backup']]],
+  ['Финално предизвикателство','Архивът е готов. Приложи знанията си в две нови ситуации: училищен лаптоп и домашна задача. Прочети внимателно условията.',
+    ['select','Казус 1: подготвяш мултимедийна презентация за училище.',[
+      ['На лаптопа е инсталиран Linux. Какво е Linux?','Операционна система','Файлов формат','Носител'],
+      ['Искаш да редактираш слайдовете. Кой файл избираш?','report.pptx','report.mp3','report.jpg'],
+      ['На флашката има 40 MiB свободни, видеото е 32 MiB, презентацията е 12 MiB.','Двата файла не се побират','И двата файла се побират'],
+      ['Изключваш лаптопа. Къде остава записаното?','На SSD','В RAM','На монитора']]] ,
+    ['select','Казус 2: предаваш домашна работа.',[
+      ['Искаш учителят да прегледа документа с оформлението му.','Експортирам копие в PDF','Променям само името от .docx на .pdf','Променям разширението на .mp3'],
+      ['Къде гледаш размера и типа на файл?','В свойствата му','В настройките на звука','В кошчето'],
+      ['Кое копие е по-подходящо срещу повреда на вътрешния SSD?','Проверено копие върху отделен външен носител','Копие на друг дял на същия SSD','Копие в RAM']]] ,
+    ['order','Разпредели действията за предаване на домашната работа.',['Запазвам редактируемия оригинал','Експортирам PDF копие','Проверявам дали PDF се отваря','Копирам проверения файл на отделния носител']]]
+];
 const m=entries[id];return m?[
   ['Практическа лаборатория','Приложи наученото в учебен модел. Променяй настройките и наблюдавай работния преглед. Можеш да опитваш отново.', ['grade6-lab','Изпълни заданието',id]],
   ['Финално предизвикателство','Реши тези два нови казуса самостоятелно. Ако се затрудниш, върни се към вече завършените етапи.', ['select','Избери точния отговор.',m.challenge]]
 ]:[]}
-return {render,renderUnits,stages,entries};
+return {render,renderUnits,renderArchive,stages,entries};
 })();
