@@ -451,6 +451,13 @@ if(id===4)return [
  ['select','Казус 1: училищен вестник.',[['Снимка от D:','Вмъкване от файл','Вмъкване на таблица'],['Текстът трябва да обикаля снимката','Квадрат','Пред текста'],['Ширина 12 cm, височина 8 cm, мащаб 50%','6 cm × 4 cm','6 cm × 8 cm']]],
  ['select','Казус 2: покана за концерт.',[['Илюстрация от готова колекция','Библиотека','Клавиатура'],['Празен край на снимката','Изрязване','Разтягане'],['Описание за екранен четец','Алтернативен текст','Име на шрифта']]]]
 ];
+if(id===5)return [
+ ['Лаборатория: последна редакция','Поправи всички точни срещания на името на клуба. Запази другите думи непроменени.',
+ ['g6-find','Замени само цели думи Шах с Роботика, като различаваш главни и малки букви.',['replace','Клуб Шах. Шах е в зала 3. Играем шах. Шахматистите тренират.','Шах','Роботика',true,true,'Клуб Роботика. Роботика е в зала 3. Играем шах. Шахматистите тренират.']]],
+ ['Финално предизвикателство','Използвай наученото в нова ситуация.',
+ ['g6-find','Промени само датата на концерта на 19.12.',['replace','Изложба: 18.12. Концерт: 18.12. Състезание: 18.12.','18.12','19.12',false,false,'Изложба: 18.12. Концерт: 19.12. Състезание: 18.12.']],
+ ['select','Последна проверка.',[['Търсиш команда, която не познаваш','Използваш помощта с конкретен термин','Изтриваш документа'],['Искаш да замениш всички точни срещания','Проверяваш настройките и използваш Замени всички','Използваш Печат'],['Грешна замяна','Ctrl+Z','Ctrl+F']]]]
+];
 const m=entries[id];return m?[
   ['Практическа лаборатория','Приложи наученото в учебен модел. Променяй настройките и наблюдавай работния преглед. Можеш да опитваш отново.', ['grade6-lab','Изпълни заданието',id]],
   ['Финално предизвикателство','Реши тези два нови казуса самостоятелно. Ако се затрудниш, върни се към вече завършените етапи.', ['select','Избери точния отговор.',m.challenge]]
@@ -476,5 +483,35 @@ function renderPictures(host,values){
   const hint=make(host,'details');make(hint,'summary','Подсказка');make(hint,'p',mode==='source'?'Избери първо източника, после изображението.':mode==='size'?'Остави пропорциите заключени и промени ширината.':mode==='crop'?'Плъзгачът скрива част от левия край.':'Избери обтичане и позиция според условието.');
   return ()=>mode==='source'?source.value===target&&image.value===position:mode==='size'?Number(width.value)===target&&Number(height.value)===target:mode==='wrap'?wrap.value===target&&pos.value===position:mode==='crop'?Number(crop.value)===target: Number(width.value)===50&&Number(height.value)===50&&wrap.value==='Квадрат'&&pos.value==='Вдясно';
 }
-return {render,renderUnits,renderArchive,renderSymbols,renderPictures,stages,entries};
+
+function renderFind(host,data){
+ const [mode,original,needle,a,b,c,expected]=data;
+ const make=(p,t,v)=>{const e=document.createElement(t);if(v!==undefined)e.textContent=v;p.append(e);return e;};
+ const input=(label)=>{const l=make(host,'label',label);l.style.display='block';const e=make(l,'input');e.type='text';e.autocomplete='off';e.style.maxWidth='100%';return e;};
+ const check=(label)=>{const l=make(host,'label');l.style.display='block';const e=make(l,'input');e.type='checkbox';l.append(' '+label);return e;};
+ const btn=(p,label,fn)=>{const e=make(p,'button',label);e.type='button';e.addEventListener('click',fn);return e;};
+ const query=input(mode==='help'?'Търсене в учебната помощ':'Намери');
+ const status=make(host,'p');status.setAttribute('role','status');
+ if(mode==='help'){
+ const articles=[['Само цели думи','При Замяна отвори допълнителните настройки и включи Само цели думи.'],['Съвпадение на регистъра','Включи настройката за главни и малки букви.'],['Печат','Използвай Файл → Печат.']];
+ const results=make(host,'div');let chosen='';
+ function search(){chosen='';results.replaceChildren();const q=query.value.trim().toLocaleLowerCase('bg');const found=q?articles.filter(x=>(x[0]+' '+x[1]).toLocaleLowerCase('bg').includes(q)):[];status.textContent=found.length+' резултата';found.forEach(x=>btn(results,x[0],()=>{chosen=x[0];status.textContent=x[1];}));}
+ query.addEventListener('input',search);btn(host,'Търси',search);const hint=make(host,'details');make(hint,'summary','Подсказка');make(hint,'p','Потърси „цели думи“ и отвори намерената статия.');return ()=>chosen==='Само цели думи';
+ }
+ const replacement=mode==='replace'?input('Замени с'):null;
+ const whole=check('Само цели думи'),matchCase=check('Съвпадение на регистъра');
+ let value=original,index=0;const history=[];
+ const paper=make(host,'div');paper.style.cssText='background:#fff;color:#203047;padding:16px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8;margin:12px 0';
+ const word=ch=>!!ch&&/[\p{L}\p{N}_]/u.test(ch);
+ function matches(){const q=query.value;if(!q)return [];const src=matchCase.checked?value:value.toLocaleLowerCase('bg');const term=matchCase.checked?q:q.toLocaleLowerCase('bg');const hits=[];let i=0;while((i=src.indexOf(term,i))!==-1){const end=i+term.length;if(!whole.checked||(!word(value[i-1])&&!word(value[end])))hits.push([i,end]);i=end;}return hits;}
+ function draw(){const hits=matches();if(index>=hits.length)index=0;paper.replaceChildren();let last=0;hits.forEach(([start,end],i)=>{paper.append(document.createTextNode(value.slice(last,start)));const mark=make(paper,'mark',value.slice(start,end));mark.style.background=i===index?'#fb923c':'#fde68a';mark.style.color='#172033';last=end;});paper.append(document.createTextNode(value.slice(last)));status.textContent='Намерени: '+hits.length+(hits.length?' · текущо: '+(index+1):'');}
+ const resetIndex=()=>{index=0;draw();};[query,whole,matchCase].forEach(e=>{e.addEventListener('input',resetIndex);e.addEventListener('change',resetIndex);});
+ const bar=make(host,'div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
+ btn(bar,'Следващо',()=>{const h=matches();if(h.length)index=(index+1)%h.length;draw();});
+ if(replacement){btn(bar,'Замени',()=>{const h=matches()[index];if(!h)return;history.push(value);value=value.slice(0,h[0])+replacement.value+value.slice(h[1]);draw();});btn(bar,'Замени всички',()=>{const h=matches();if(!h.length)return;history.push(value);for(const [start,end] of h.reverse())value=value.slice(0,start)+replacement.value+value.slice(end);resetIndex();});btn(bar,'Отмени',()=>{if(history.length)value=history.pop();resetIndex();});}
+ btn(bar,'Начало',()=>{value=original;history.length=0;query.value='';if(replacement)replacement.value='';whole.checked=false;matchCase.checked=false;resetIndex();});
+ const hint=make(host,'details');make(hint,'summary','Подсказка');make(hint,'p',mode==='find'?'Въведи точния текст и настрой търсенето според условието.':'Провери маркираните места преди замяна. При грешка използвай Отмени.');
+ draw();return ()=>mode==='find'?query.value===needle&&whole.checked===a&&matchCase.checked===b&&matches().length===c:query.value===needle&&replacement.value===a&&whole.checked===b&&matchCase.checked===c&&value===expected;
+}
+return {render,renderUnits,renderArchive,renderSymbols,renderPictures,renderFind,stages,entries};
 })();
