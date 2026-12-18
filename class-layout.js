@@ -22,11 +22,11 @@
     const status = document.getElementById('home-topic-status');
     if (!input || !filter || !results || !status) return;
     const entries = [
-      ...Object.entries(resourceBank).flatMap(([grade, topics]) => topics.map(topic => ({
+      ...Object.entries(resourceBank).filter(([grade]) => grade !== "5").flatMap(([grade, topics]) => topics.map(topic => ({
         grade: Number(grade), title: topic.title, unit: topic.unit,
         href: '#resource-' + grade + '-' + topic.id
       }))),
-      ...curriculum5.map(topic => ({
+      ...curriculum5.filter(topic => topic && topic.kind !== "ПК").map(topic => ({
         grade: 5, title: topic.title, unit: sections5[topic.section],
         href: '#5-lesson-' + topic.id
       })),

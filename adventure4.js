@@ -521,7 +521,7 @@
       try { localStorage.removeItem(key); } catch {}
       draw(0, true);
     }
-    if (route && grade === '6') button(journal, 'Започни отначало', restartLesson);
+    if (route && ['5','6'].includes(grade)) button(journal, 'Започни отначало', restartLesson);
     root.append(optional);
 
     const topicPrefix = software ? '#software10-' : csharp ? '#csharp-topic-' : '#resource-' + grade + '-';
@@ -546,7 +546,7 @@
     function draw(index, moveFocus = false) {
       drawJournal(index);
       panel.replaceChildren();
-      if (route && grade === '6') button(panel, '↻ Започни отначало', restartLesson);
+      if (route && ['5','6'].includes(grade)) button(panel, '↻ Започни отначало', restartLesson);
       const stage = stages[index];
       const label = make(panel, 'h2', stage ? stage[0] : 'Мисията е изпълнена!');
       label.tabIndex = -1;
