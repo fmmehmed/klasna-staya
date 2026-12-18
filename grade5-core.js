@@ -38,6 +38,7 @@ function task(parent,t,seed){
 }
 function simulation(parent,id){
  const field=e(parent,'fieldset'), title=e(field,'legend','Практическа лаборатория'),status=e(field,'p','','g5-status');
+ if(id>=42&&id<=51)return grade5OfficeSimulation(field,id,{e,b,p,norm,status,mix});
  if(id>=37&&id<=41)return grade5TextSimulation(field,id,{e,b,p,norm,status,mix});
  if(id>=24&&id<=35)return grade5ScratchSimulation(field,id,{e,b,p,norm,status,mix});
  if(id>=14&&id<=22)return grade5MediaSimulation(field,id,{e,b,p,norm,status,mix});
@@ -92,17 +93,18 @@ function simulation(parent,id){
  hazards.forEach(([label,answer],i)=>{const card=e(grid,'div',undefined,'g5-view');e(card,'h4',label);const feedback=p(card,'Непроверено');mix([answer,'Игнорирай','Изтрий всичко'],i+3).forEach(v=>b(card,v,()=>{if(v===answer){fixed.add(i);feedback.textContent='✓ '+answer;feedback.className='g5-done'}else{fixed.delete(i);feedback.textContent='Опитай отново: избери безопасно и подходящо действие.';feedback.className=''}status.textContent='Проверени: '+fixed.size+' / '+hazards.length}))});
  return {field,check:()=>fixed.size===hazards.length};
 }
-function renderMission(main,m,old){
- const topic=curriculum5.find(t=>t?.id===m.id);if(!topic)return;
- const key='klasna-staya/grade5/core/v1/'+m.id;let done=0;
+function renderMission(main,m,old,options={}){
+ const topic=options.topic||curriculum5.find(t=>t?.id===m.id);if(!topic)return;
+ const backRoute=options.backRoute||'#5',backLabel=options.backLabel||'← Към 5. клас',course=options.course||'КМИТ · 5. клас';
+ const key=(options.keyPrefix||'klasna-staya/grade5/core/v1/')+m.id;let done=0;
  try{const x=Number(localStorage.getItem(key));if(Number.isInteger(x)&&x>=0&&x<=m.stages.length)done=x}catch{}
  let at=done;
  main.replaceChildren();document.body.classList.add('lesson-focus');
  const root=e(main,'section',undefined,'quest4 g5-core'),tools=e(root,'div',undefined,'g5-tools');
- const back=e(tools,'a','← Към 5. клас','choice');back.href='#5';
+ const back=e(tools,'a',backLabel,'choice');back.href=backRoute;
  const fs=b(tools,'⛶ Цял екран',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();fs.textContent=document.fullscreenElement?'Изход от цял екран':'⛶ Цял екран'}catch{main.classList.toggle('quest-expanded');fs.textContent=main.classList.contains('quest-expanded')?'Изход от цял екран':'⛶ Цял екран'}});
  root.addEventListener('fullscreenchange',()=>{fs.textContent=document.fullscreenElement?'Изход от цял екран':'⛶ Цял екран'});
- const hero=e(root,'header',undefined,'quest-hero');e(hero,'span',m.icon,'quest-visual');const head=e(hero,'div');p(head,'КМИТ · 5. клас · '+topic.title);e(head,'h1',m.title);p(head,m.story);p(head,'Цел: '+m.goal);
+ const hero=e(root,'header',undefined,'quest-hero');e(hero,'span',m.icon,'quest-visual');const head=e(hero,'div');p(head,course+' · '+topic.title);e(head,'h1',m.title||m.mission);p(head,m.story||('Практическа мисия по темата „'+topic.title+'“.'));p(head,'Цел: '+m.goal);
  const layout=e(root,'div',undefined,'quest-layout'),panel=e(layout,'section',undefined,'quest-panel'),journal=e(layout,'aside',undefined,'quest-journal');
  function save(){try{localStorage.setItem(key,String(done))}catch{}}
  function restart(){const ask=root.querySelector('.g5-reset-confirm');if(ask){ask.remove();return}const row=e(tools,'div',undefined,'g5-confirm g5-reset-confirm');e(row,'span','Да започнем ли отначало? Напредъкът само за този урок ще бъде изчистен.');b(row,'Да, започни',()=>{done=at=0;save();row.remove();draw();panel.scrollIntoView({block:'start'})},'action');b(row,'Отказ',()=>row.remove())}
@@ -111,11 +113,11 @@ function renderMission(main,m,old){
   journal.replaceChildren();e(journal,'h2','Дневник на мисията');p(journal,done+' от '+m.stages.length+' етапа');const prog=e(journal,'progress');prog.max=m.stages.length;prog.value=done;prog.setAttribute('aria-label','Напредък');const steps=e(journal,'div',undefined,'g5-steps');
   m.stages.forEach((s,i)=>{const x=b(steps,(i<done?'✓ ':i>done?'🔒 ':'')+(i+1)+'. '+s.title,()=>{at=i;draw();panel.scrollIntoView({block:'start'})});x.disabled=i>done;x.setAttribute('aria-current',i===at?'step':'false')});
   panel.replaceChildren();
-  if(at===m.stages.length){e(panel,'h2','⭐ Мисията е успешна!','g5-finish');p(panel,m.goal);p(panel,'Завърши всички шест етапа. Можеш да повториш мисията или да изпълниш допълнителните задачи под урока.');b(panel,'Започни отначало',restart);const a=e(panel,'a','Върни се към темите','action');a.href='#5';return}
+  if(at===m.stages.length){e(panel,'h2','⭐ Мисията е успешна!','g5-finish');p(panel,m.goal);p(panel,'Завърши всички шест етапа. Можеш да повториш мисията или да се върнеш към темите.');b(panel,'Започни отначало',restart);const a=e(panel,'a','Върни се към темите','action');a.href=backRoute;return}
   const stage=m.stages[at];e(panel,'h2','Етап '+(at+1)+': '+stage.title);p(panel,stage.theory).className='quest-theory';const hint=e(panel,'details');e(hint,'summary','💡 Подсказка');p(hint,stage.hint);
   if(at<done){p(panel,'✓ Етапът е успешно проверен.');b(panel,'Продължи',()=>{at++;draw();panel.scrollIntoView({block:'start'})},'action');return}
   const form=e(panel,'form'), checks=stage.tasks.map((t,i)=>task(form,t,m.id*101+at*11+i+1));
-  if(at===4)checks.push(simulation(form,m.id));
+  if(at===4)checks.push(simulation(form,m.simId||m.id));
   const submit=e(form,'button','Провери решението','action g5-panel-button');submit.type='submit';const feedback=e(panel,'p','','g5-feedback');feedback.setAttribute('role','status');
   form.onsubmit=evt=>{evt.preventDefault();if(at!==done)return;let wrong=-1;checks.forEach(({field,check},i)=>{const ok=check();field.classList.toggle('g5-wrong',!ok);if(!ok&&wrong===-1)wrong=i});if(wrong!==-1){feedback.textContent='Провери задача '+(wrong+1)+'. '+stage.hint;return}done++;save();feedback.textContent='✓ Всички решения са верни!';feedback.classList.add('g5-done');form.querySelectorAll('input,button,select,textarea').forEach(x=>x.disabled=true);submit.hidden=true;const next=b(panel,'Продължи към '+(done===m.stages.length?'финала':'следващия етап'),()=>{at=done;draw();panel.scrollIntoView({block:'start'})},'action');next.focus();journal.querySelector('progress').value=done;journal.querySelector('p').textContent=done+' от '+m.stages.length+' етапа';steps.children[at].textContent='✓ '+(at+1)+'. '+stage.title;};
  }
@@ -124,8 +126,19 @@ function renderMission(main,m,old){
  draw();
 }
 const prior=render;
+function renderElectiveCatalog(main){
+ main.replaceChildren();document.body.classList.remove('lesson-focus');
+ const root=e(main,'section',undefined,'curriculum-browser g5-elective-catalog'),hero=e(root,'header',undefined,'hero');e(hero,'p','КМИТ – ИУЧ · 5. клас');e(hero,'h1','Интерактивни уроци по избираема подготовка');p(hero,'50 учебни часа по тематичното разпределение. Началният инструктаж не е включен, защото е административна тема за електронния дневник.');
+ const tools=e(root,'div',undefined,'g5-tools'),back=e(tools,'a','← Начало','choice');back.href='#home';const search=e(tools,'input');search.type='search';search.placeholder='Търси тема…';search.setAttribute('aria-label','Търси тема в ИУЧ');
+ const list=e(root,'div',undefined,'curriculum-list'),groups={};Object.values(grade5Elective).forEach(m=>(groups[m.sectionTitle]??=[]).push(m));
+ for(const [name,items] of Object.entries(groups)){const section=e(list,'section',undefined,'curriculum-section');e(section,'h2',name);for(const m of items){const card=e(section,'article',undefined,'topic-card');card.dataset.search=(m.id+' '+m.title+' '+m.mission+' '+name).toLocaleLowerCase('bg');const h=e(card,'div',undefined,'topic-card-heading');e(h,'span',String(m.id),'topic-number');const titles=e(h,'div');e(titles,'h3',m.title);p(titles,m.mission);const a=e(card,'a','▶ Стартирай урока','action');a.href='#iuch-5-lesson-'+m.id}}
+ const filter=()=>{const q=norm(search.value);list.querySelectorAll('.topic-card').forEach(x=>x.hidden=!!q&&!x.dataset.search.includes(q));list.querySelectorAll('.curriculum-section').forEach(x=>x.hidden=![...x.querySelectorAll('.topic-card')].some(c=>!c.hidden))};search.oninput=filter;
+}
 render=function(){
  const route=location.hash;prior();const main=document.getElementById('main');
+ const elective=route.match(/^#iuch-5-lesson-(\d+)$/);if(elective&&grade5Elective?.[Number(elective[1])]){const m=grade5Elective[Number(elective[1])];renderMission(main,m,null,{topic:{id:m.id,title:m.title},backRoute:'#iuch-5',backLabel:'← Към КМИТ – ИУЧ',course:'КМИТ – ИУЧ · 5. клас',keyPrefix:'klasna-staya/grade5/elective/v1/'});return}
+ if(route==='#iuch-5-search'){const m=grade5Elective[12];renderMission(main,m,null,{topic:{id:m.id,title:m.title},backRoute:'#iuch-5',backLabel:'← Към КМИТ – ИУЧ',course:'КМИТ – ИУЧ · 5. клас',keyPrefix:'klasna-staya/grade5/elective/v1/'});return}
+ if(route==='#iuch-5'){renderElectiveCatalog(main);return}
  const direct=route.match(/^#5-lesson-(\d+)$/);
  if(direct&&data[Number(direct[1])]){
    const old=main.querySelector('[data-curriculum-topic="'+direct[1]+'"]');renderMission(main,data[Number(direct[1])],old);return;
