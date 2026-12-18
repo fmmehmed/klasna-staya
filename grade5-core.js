@@ -38,6 +38,7 @@ function task(parent,t,seed){
 }
 function simulation(parent,id){
  const field=e(parent,'fieldset'), title=e(field,'legend','Практическа лаборатория'),status=e(field,'p','','g5-status');
+ if(id>=37&&id<=41)return grade5TextSimulation(field,id,{e,b,p,norm,status,mix});
  if(id>=24&&id<=35)return grade5ScratchSimulation(field,id,{e,b,p,norm,status,mix});
  if(id>=14&&id<=22)return grade5MediaSimulation(field,id,{e,b,p,norm,status,mix});
  if(id>=9&&id<=13)return grade5InternetSimulation(field,id,{e,b,p,norm,status,mix});
