@@ -515,12 +515,13 @@
     const count = make(journal, 'p');
     const list = make(journal, 'ol');
     make(journal, 'p', 'Дневникът се пази в този браузър.');
-    if (route && grade === '6') button(journal, 'Започни отначало', () => {
-      if (!confirm('Да изчистим ли напредъка само за този урок?')) return;
+    function restartLesson() {
+      if (!confirm('Да започнем ли урока отначало? Напредъкът само за този урок ще бъде изтрит.')) return;
       done = 0;
       try { localStorage.removeItem(key); } catch {}
       draw(0, true);
-    });
+    }
+    if (route && grade === '6') button(journal, 'Започни отначало', restartLesson);
     root.append(optional);
 
     const topicPrefix = software ? '#software10-' : csharp ? '#csharp-topic-' : '#resource-' + grade + '-';
@@ -545,6 +546,7 @@
     function draw(index, moveFocus = false) {
       drawJournal(index);
       panel.replaceChildren();
+      if (route && grade === '6') button(panel, '↻ Започни отначало', restartLesson);
       const stage = stages[index];
       const label = make(panel, 'h2', stage ? stage[0] : 'Мисията е изпълнена!');
       label.tabIndex = -1;
