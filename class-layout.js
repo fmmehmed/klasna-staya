@@ -26,7 +26,7 @@
         grade: Number(grade), title: topic.title, unit: topic.unit,
         href: '#resource-' + grade + '-' + topic.id
       }))),
-      ...curriculum5.filter(topic => topic && topic.kind !== "ПК").map(topic => ({
+      ...curriculum5.filter(topic => topic && topic.kind !== "ПК" && topic.id !== 1 && topic.id !== 2).map(topic => ({
         grade: 5, title: topic.title, unit: sections5[topic.section],
         href: '#5-lesson-' + topic.id
       })),
