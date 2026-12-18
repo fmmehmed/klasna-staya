@@ -431,7 +431,8 @@
       };
     }
     const key = (software ? 'klasna-staya/software10/v1/' : csharp ? 'klasna-staya/csharp/v1/' :
-      'klasna-staya/adventure' + grade + (route && grade === '6' && id >= 1 && id <= 29 ? (id <= 5 ? '/v2/' : '/v3/') : '/v1/')) + id;
+      'klasna-staya/adventure' + grade + (route && grade === '4' ? '/v2/' :
+        route && grade === '6' && id >= 1 && id <= 29 ? (id <= 5 ? '/v2/' : '/v3/') : '/v1/')) + id;
     let done = 0;
     try {
       const value = Number(localStorage.getItem(key));
@@ -465,6 +466,14 @@
       else if (id === 5) make(guide, 'p', 'Предвиди около 30–35 минути. Намери точните срещания, редактирай бюлетина и използвай учебната помощ.');
       else if (id === 4) make(guide, 'p', 'Предвиди около 30–35 минути. Вмъкни изображения, настрой размер, обтичане и изрязване, след което завърши афиша.');
       else if (id === 3) make(guide, 'p', 'Предвиди около 30–35 минути. Упражни клавиатурата, библиотеката със символи и редактирането на текст. Накрая възстанови цяла покана.');
+    }
+    if (route && grade === '4') {
+      const guide = make(root, 'details', '', 'quest-guide quest-guide-junior');
+      make(guide, 'summary', '🧭 Как се изпълнява мисията');
+      guide.open = done === 0;
+      make(guide, 'p', 'Премини през шест кратки етапа. Прочети обяснението, разгледай примера и реши задачите. Следващият етап се отключва само при верни отговори.');
+      make(guide, 'p', 'При грешка можеш да опитваш отново и да отвориш подсказката. Напредъкът се пази в този браузър, а бутонът „Започни отначало“ е винаги достъпен.');
+      make(guide, 'p', 'Ориентировъчно време: 25–30 минути. Всички задължителни задачи се изпълняват директно тук.');
     }
     if (professional) {
       const guide = make(root, 'details', '', 'quest-guide');
@@ -521,7 +530,7 @@
       try { localStorage.removeItem(key); } catch {}
       draw(0, true);
     }
-    if (route && ['5','6'].includes(grade)) button(journal, 'Започни отначало', restartLesson);
+    if (route && ['4','5','6'].includes(grade)) button(journal, '↻ Започни отначало', restartLesson);
     root.append(optional);
 
     const topicPrefix = software ? '#software10-' : csharp ? '#csharp-topic-' : '#resource-' + grade + '-';
@@ -532,7 +541,7 @@
     function drawJournal(index) {
       progress.value = done;
       if (nextTopic) nextTopic.hidden = done < stages.length;
-      count.textContent = done + ' от ' + stages.length + ' етапа';
+      count.textContent = (grade === '4' ? '⭐ ' : '') + done + ' от ' + stages.length + ' етапа';
       list.replaceChildren();
       stages.forEach(([name], i) => {
         const entry = make(list, 'li');
@@ -546,15 +555,21 @@
     function draw(index, moveFocus = false) {
       drawJournal(index);
       panel.replaceChildren();
-      if (route && ['5','6'].includes(grade)) button(panel, '↻ Започни отначало', restartLesson);
+      if (route && ['4','5','6'].includes(grade)) button(panel, '↻ Започни отначало', restartLesson);
       const stage = stages[index];
       const label = make(panel, 'h2', stage ? stage[0] : 'Мисията е изпълнена!');
       label.tabIndex = -1;
       if (moveFocus) label.focus();
       if (!stage) {
+        if (route && grade === '4') {
+          make(panel, 'div', '🏆 ⭐ ⭐ ⭐ ⭐ ⭐ ⭐', 'quest-finish-stars');
+          make(panel, 'p', 'Събра всички шест звезди и завърши мисията!');
+        }
         make(panel, 'p', ending);
-        if (route && grade === '6') {
-          make(panel, 'p', '✓ Завърши всички ' + stages.length + ' етапа, включително лабораторията и финалната проверка.');
+        if (route && ['4','6'].includes(grade)) {
+          make(panel, 'p', grade === '4'
+            ? '✓ Завърши всички шест етапа и провери всяка задача.'
+            : '✓ Завърши всички ' + stages.length + ' етапа, включително лабораторията и финалната проверка.');
           if (nextTopic) { const next = make(panel, 'a', 'Следваща тема →', 'play-link'); next.href = nextTopic.getAttribute('href'); }
         }
         const link = make(panel, 'a', 'Към списъка с теми');
@@ -564,6 +579,18 @@
       const [, theory, ...tasks] = stage;
       if (stage === finalCase) make(panel, 'h3', 'Решен пример');
       make(panel, 'p', theory, 'quest-theory');
+      if (route && grade === '4') {
+        const scene = make(panel, 'div', '', 'quest-stage-visual');
+        const typeIcons = { select: '🔎', kit: '🎒', order: '🧩', text: '✏️', exact: '⌨️',
+          branch: '🔀', switches: '🎛️', route: '🗺️', grid: '🤖', trace: '🔢',
+          roll: '🎲', total: '⭐', chart: '📊' };
+        make(scene, 'span', icon, 'quest-stage-character').setAttribute('aria-hidden', 'true');
+        tasks.forEach(task => make(scene, 'span', typeIcons[task[0]] || '💡', 'quest-stage-object')
+          .setAttribute('aria-hidden', 'true'));
+        const hint = make(panel, 'details', '', 'quest-hint');
+        make(hint, 'summary', '💡 Подсказка');
+        make(hint, 'p', 'Работи бавно и проверявай по една задача. При подреждане започни от първото действие, при избор сравни всички възможности, а при условие първо реши дали то е истина или лъжа.');
+      }
       if (stage === finalCase && index >= done) make(panel, 'h3', 'Приложи самостоятелно');
       if (index < done) {
         make(panel, 'p', 'Етапът е успешно проверен.');
@@ -580,9 +607,23 @@
         if (index !== done) return;
         const firstWrong = checks.findIndex(check => !check());
         if (firstWrong >= 0) {
+          const taskType = tasks[firstWrong]?.[0];
+          const juniorHints = {
+            select: 'Сравни избрания отговор с всяка дума в условието.',
+            kit: 'Провери поотделно всяка отметка — някои полета трябва да останат празни.',
+            order: 'Намери първо началната стъпка, после подреди останалите една по една.',
+            text: 'Прочети какво точно трябва да се въведе и провери правописа.',
+            branch: 'Изпитай веднъж вярно и веднъж грешно условие.',
+            switches: 'Изпробвай настройките в посочения ред.',
+            route: 'Пресметни къде ще стигнеш след всяка команда.',
+            grid: 'Проследи маршрута квадрат по квадрат.',
+            trace: 'Записвай новата стойност след всяко събитие.'
+          };
           const newCaseHint = stage === finalCase
             ? 'Сравни новите входни данни с решеното обяснение и проследи същите стъпки.'
-            : 'Използвай обяснението над задачите и опитай отново.';
+            : route && grade === '4'
+              ? (juniorHints[taskType] || 'Използвай обяснението и подсказката, след това опитай отново.')
+              : 'Използвай обяснението над задачите и опитай отново.';
           feedback.textContent = 'Провери отговора на задача ' + (firstWrong + 1) + '. ' + newCaseHint;
           return;
         }
@@ -591,7 +632,9 @@
         drawJournal(index);
         form.querySelectorAll('button, input, select').forEach(control => { control.disabled = true; });
         submit.hidden = true;
-        feedback.textContent = 'Етапът е успешно проверен.';
+        feedback.textContent = route && grade === '4'
+          ? '⭐ Браво! Спечели звезда и отключи следващия етап.'
+          : 'Етапът е успешно проверен.';
         button(panel, 'Продължи', () => draw(index + 1, true)).focus();
       });
       submit.type = 'submit';
@@ -601,3 +644,4 @@
   };
   render();
 })();
+
