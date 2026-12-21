@@ -596,7 +596,7 @@
     host.append(feedback);
   }
 
-  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions,grade7PythonMissions,grade7LoopMissions);
+  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions,grade7PythonMissions,grade7LoopMissions,grade7ProjectMissions);
   const missionKey=id=>id+'/mission-v'+(foundations[id]?.version||1);
   const missionStorageKey=(id,kind,stage)=>id+'/'+kind+((foundations[id]?.version||1)>1?'-v'+foundations[id].version:'')+'/'+stage;
   foundationLabs['104/1']={kind:'settings'};
@@ -1163,7 +1163,7 @@
             el(details,'p','Твоят изход');el(details,'pre',(res.output||'(няма изход)')+(res.error?'\n'+res.error:''),'g7-output');
           });
           output.textContent=results[0].output||'(няма изход)';drawing?.render(results[0].output,results[0].error);
-          if(ok===results.length)pass('Всички '+ok+' от '+results.length+' теста са верни. Можеш да продължиш!');
+          if(ok===results.length){if(spec.projectOutput)save(missionStorageKey(id,'project-output',stage),{input:spec.tests[0].input,output:normalize(results[0].output)});pass('Всички '+ok+' от '+results.length+' теста са верни. Можеш да продължиш!');}
           else feedback.textContent='Верни тестове: '+ok+' от '+results.length+'. Прегледай входа и очаквания изход на грешния тест. Поправи кода и опитай отново.';
         });
       });
@@ -1172,12 +1172,154 @@
     setBusy(false);
   }
 
+  // Проектна лаборатория: работни табла, локална търсачка, пренос на реален
+  // Python изход и редактор/репетиция на представяне.
+  function projectMissionLab(host,id,stage,spec,complete){
+    const key=missionStorageKey(id,'project-lab',stage),state=retrieve(key,{});
+    const persist=()=>save(key,state);let locked=false;
+    const panel=el(host,'div','','g7-project-panel');el(panel,'p',spec.task,'g7-project-task');
+    const content=el(panel,'div');const actions=el(panel,'div','','lab-actions');
+    const feedback=el(panel,'p','','g7-lab-status');feedback.setAttribute('role','status');
+    const fail=msg=>{feedback.textContent=msg;};
+    const pass=()=>{locked=true;persist();feedback.textContent='Готово! Работният артефакт отговаря на заданието.';panel.querySelectorAll('button,input,select,textarea').forEach(e=>e.disabled=true);complete();};
+    const choice=(parent,label,options,value,index)=>{
+      const s=el(parent,'select');s.setAttribute('aria-label',label);
+      s.append(new Option('— Избери —',''));
+      const a=[...options], n=a.length,shift=(index+1)%n;
+      for(const v of [...a.slice(shift),...a.slice(0,shift)])s.append(new Option(v,v));
+      s.value=value||'';return s;
+    };
+    let validate=()=>null;
+    if(spec.kind==='matrix'){
+      state.values||={};
+      const scroll=el(content,'div','','g7-project-scroll'),table=el(scroll,'table');table.setAttribute('aria-label','Работно табло');
+      const head=el(table,'thead'),hr=el(head,'tr');spec.columns.forEach(c=>el(hr,'th',c));
+      const body=el(table,'tbody');
+      spec.rows.forEach((row,r)=>{
+        const tr=el(body,'tr');const th=el(tr,'th',row[0]);th.scope='row';
+        row.slice(1).forEach((cell,j)=>{
+          const td=el(tr,'td');td.dataset.label=spec.columns[j+1];if(!cell){td.textContent='—';return;}
+          const coord=r+'/'+j,label=row[0]+' · '+spec.columns[j+1];let f;
+          if(cell.choices)f=choice(td,label,cell.choices,state.values[coord],r+j);
+          else{f=el(td,'input');f.setAttribute('aria-label',label);f.type=cell.number?'number':'text';if(cell.number){f.min=cell.min;f.max=cell.max;f.step='1';}f.value=state.values[coord]??'';}
+          f.dataset.projectCell=coord;f.addEventListener('input',()=>{state.values[coord]=f.value;persist();feedback.textContent='';});
+        });
+      });
+      validate=()=>{
+        for(let r=0;r<spec.rows.length;r++)for(let j=0;j<spec.rows[r].length-1;j++){
+          const cell=spec.rows[r][j+1],v=state.values[r+'/'+j]??'';if(!cell)continue;
+          if(!v.trim()||(cell.number?(!Number.isInteger(Number(v))||Number(v)!==Number(cell.answer)):clean(v)!==clean(cell.answer))){
+            content.querySelector('[data-project-cell="'+r+'/'+j+'"]')?.focus();return 'Провери „'+spec.rows[r][0]+'“ / '+spec.columns[j+1]+'.';
+          }
+        }return null;
+      };
+    }else if(spec.kind==='order'){
+      state.order||=[...spec.items].reverse();const list=el(content,'ol','','g7-project-order');
+      const draw=()=>{list.replaceChildren();state.order.forEach((item,i)=>{
+        const li=el(list,'li');el(li,'span',item);const buttons=el(li,'div','','lab-actions');
+        const move=d=>{[state.order[i],state.order[i+d]]=[state.order[i+d],state.order[i]];persist();draw();feedback.textContent='';};
+        const up=button(buttons,'↑',()=>move(-1));up.setAttribute('aria-label','Нагоре: '+item);up.disabled=i===0||locked;
+        const down=button(buttons,'↓',()=>move(1));down.setAttribute('aria-label','Надолу: '+item);down.disabled=i===state.order.length-1||locked;
+      });};draw();validate=()=>state.order.every((x,i)=>x===spec.items[i])?null:'Подреди фазите според зависимостите. Първо е целта, а накрая представянето.';
+    }else if(spec.kind==='search'||spec.kind==='sources'){
+      state.selected||=[];state.decisions||={};
+      el(content,'p','Учебна симулация: картите са измислени, не са действителни интернет източници.','game-help');
+      let query,results;
+      if(spec.kind==='search'){
+        const bar=el(content,'div','','lab-actions');query=field(bar,'Ключови думи',state.query||'');query.setAttribute('aria-label','Ключови думи');
+        button(bar,'Търси в архива',()=>{state.query=query.value;state.searched=true;persist();draw();});
+        query.addEventListener('keydown',e=>{if(e.key==='Enter'){state.query=query.value;state.searched=true;persist();draw();}});
+      }
+      results=el(content,'div','','g7-source-grid');
+      function draw(){
+        results.replaceChildren();
+        const words=clean(state.query||'').split(' ').filter(Boolean);
+        if(spec.kind==='search'&&(!state.searched||!words.length)){el(results,'p','Въведи ключова дума и натисни Търси.');return;}
+        const records=spec.kind==='search'?spec.cards.filter(c=>words.every(w=>clean(c.tags+' '+c.title+' '+c.desc).includes(w))):spec.cards;
+        el(results,'p','Резултати: '+records.length);
+        records.forEach((c,i)=>{
+          const article=el(results,'article','','g7-source-card');article.dataset.source=c.id;
+          el(article,'h4',c.title);el(article,'p',c.author+' · '+c.date,'game-help');el(article,'p',c.desc);el(article,'p','Права: '+c.license);el(article,'small','Архив ID: '+c.id);
+          if(spec.kind==='search'){
+            const l=el(article,'label',' Избирам за измервания');const f=el(l,'input');f.type='checkbox';f.checked=state.selected.includes(c.id);f.setAttribute('aria-label','Избери '+c.title);
+            f.onchange=()=>{state.selected=f.checked?[...new Set([...state.selected,c.id])]:state.selected.filter(x=>x!==c.id);persist();feedback.textContent='';};
+          }else{
+            const f=choice(article,'Действие за '+c.title,['Използвай','Използвай с цитат','Не използвай','Поискай разрешение или замени'],state.decisions[c.id],i);f.dataset.projectSource=c.id;
+            f.onchange=()=>{state.decisions[c.id]=f.value;persist();feedback.textContent='';};
+          }
+        });
+        if(!records.length)el(results,'p','Няма съвпадения. Пробвай по-кратка ключова дума.');
+      }
+      draw();
+      validate=()=>{
+        if(spec.kind==='search'){
+          if(!state.searched||!clean(state.query||'').includes(clean(spec.query)))return 'Първо потърси указаната ключова дума.';
+          return state.selected.length===spec.expected.length&&spec.expected.every(x=>state.selected.includes(x))?null:'Селекцията трябва да съдържа точно двата ресурса с измервания и метод.';
+        }
+        const bad=spec.cards.find(c=>state.decisions[c.id]!==c.action);return bad?'Прегледай „'+bad.title+'“: относим ли е и разрешено ли е използването?':null;
+      };
+    }else if(spec.kind==='transfer'){
+      const source=retrieve(missionStorageKey(id,'project-output',spec.from),null);
+      el(content,'h4','Изход от програмата');const pre=el(content,'pre',source?.output??'Няма записан успешен тест. Върни се чрез рестарт и изпълни предходните етапи.','g7-output');pre.setAttribute('aria-label','Изход за пренасяне');
+      if(source)el(content,'p','Вход на теста: '+source.input.replace(/\n/g,' · '),'game-help');
+      let clipboard=null;
+      const copy=button(content,'Копирай обекта',()=>{clipboard=source?.output??null;feedback.textContent=clipboard?'Обектът е в учебния клипборд.':'Няма готов изход.';});copy.disabled=!source;
+      const report=el(content,'article','','g7-source-card');el(report,'h4','Документ: отчет');
+      const title=field(report,'Заглавие на отчета',state.heading||'');title.dataset.projectTransfer='heading';
+      const target=field(report,'Вмъкнат резултат',state.output||'',true);target.readOnly=true;
+      button(report,'Вмъкни в отчета',()=>{if(clipboard===null){fail('Първо копирай изхода.');return;}state.output=clipboard;target.value=clipboard;persist();});
+      const c=choice(report,'Извод',spec.options,state.conclusion,1);c.dataset.projectTransfer='conclusion';
+      title.oninput=()=>{state.heading=title.value;persist();};c.onchange=()=>{state.conclusion=c.value;persist();};
+      validate=()=>!source||state.output!==source.output?'Копирай и вмъкни действителния Python изход.':clean(state.heading)!==clean(spec.heading)?'Провери заглавието на отчета.':state.conclusion!==spec.conclusion?'Изводът не съвпада с числата.':null;
+      el(report,'p','Заглавието по задание: '+spec.heading,'game-help');
+    }else if(spec.kind==='slides'||spec.kind==='rehearse'){
+      const isEditor=spec.kind==='slides',data=isEditor?spec.slides:retrieve(missionStorageKey(id,'project-lab',spec.from),{}).slides;
+      state.slides||=isEditor?spec.slides.map(()=>({title:'',body:'',object:''})):data||[];
+      let current=0;state.visited||=[];
+      const tabs=el(content,'div','','lab-actions'),editor=el(content,'div'),screen=el(content,'div','','g7-project-slide');screen.setAttribute('aria-label','Преглед на слайда');
+      const pageText=el(content,'p','','game-help'),nav=el(content,'div','','lab-actions');
+      const render=()=>{
+        screen.replaceChildren();const slide=state.slides[current]||{};
+        el(screen,'h3',slide.title||'Без заглавие');el(screen,'p',slide.body||'Добави съдържание.');
+        if(slide.object==='Диаграма'){
+          const graph=el(screen,'div','','g7-project-bars');[4,6,5].forEach((n,i)=>{const row=el(graph,'div');el(row,'span','Ден '+(i+1));const bar=el(row,'i',n+' л');bar.style.width=(n/6*70)+'%';});
+        }else if(slide.object==='Схема'){el(screen,'p','Измервания → Python → Отчет','g7-project-object');}
+        else if(slide.object==='Таблица'){const t=el(screen,'table');[['Тест','Очаквано','Получено'],['Сбор','15 л','15 л'],['Остатък','5 л','5 л']].forEach(row=>{const tr=el(t,'tr');row.forEach(x=>el(tr,'td',x));});}
+        else if(slide.object==='Заглавен слайд')el(screen,'p','Вода за градината','g7-project-object');
+        pageText.textContent='Слайд '+(current+1)+' / '+state.slides.length+(isEditor?'':' · Прегледани: '+state.visited.length);
+        if(!isEditor&&!state.visited.includes(current)){state.visited.push(current);persist();pageText.textContent='Слайд '+(current+1)+' / '+state.slides.length+' · Прегледани: '+state.visited.length;}
+        tabs.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===current)));
+      };
+      function selectSlide(i){current=i;editor.replaceChildren();if(isEditor){
+        const slide=state.slides[current];
+        [['title','Заглавие'],['body','Послание'],['object','Обект']].forEach(([prop,label],j)=>{
+          const row=el(editor,'label',label,'g7-field');const values=[...new Set(spec.slides.map(s=>s[prop]))];
+          const f=choice(row,label+' на слайд',values,slide[prop],i+j);f.dataset.projectSlide=prop;
+          f.onchange=()=>{slide[prop]=f.value;persist();render();};
+        });
+      }render();}
+      if(!state.slides.length){el(content,'p','Липсва готова презентация.');validate=()=> 'Няма презентация за репетиция.';}
+      else{
+        state.slides.forEach((_,i)=>button(tabs,'Слайд '+(i+1),()=>selectSlide(i)));
+        button(nav,'Предишен слайд',()=>selectSlide(Math.max(0,current-1)));
+        button(nav,'Следващ слайд',()=>selectSlide(Math.min(state.slides.length-1,current+1)));
+        selectSlide(0);
+        if(isEditor)validate=()=>{const bad=spec.slides.findIndex((s,i)=>Object.keys(s).some(k=>state.slides[i][k]!==s[k]));if(bad>=0){selectSlide(bad);return 'Провери съдържанието и обекта на слайд '+(bad+1)+'.';}return null;};
+        else{
+          const answer=field(content,spec.prompt,state.answer||'');answer.type='number';answer.dataset.projectRehearse='answer';answer.oninput=()=>{state.answer=answer.value;persist();};
+          validate=()=>state.visited.length!==state.slides.length?'Прегледай всеки слайд.':state.answer!==spec.answer?'Свери изходните стойности.':null;
+        }
+      }
+    }
+    button(actions,'Провери артефакта',()=>{if(locked)return;const bad=validate();if(bad)fail(bad);else pass();});
+  }
+
   function foundationMission(host,id,complete){
     const m=foundations[id], key=missionKey(id);
     let done=Number(retrieve(key,0));if(!Number.isInteger(done)||done<0||done>6)done=0;
     host.replaceChildren();
     el(host,'h2',m.name);el(host,'p',m.story);el(host,'p','6 етапа · 25–35 минути · работи внимателно и обяснявай решенията си.');
-    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(missionStorageKey(id,'doc-mission',i),null);save(missionStorageKey(id,'sheet-mission',i),null);save(missionStorageKey(id,'python-lab',i),null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
+    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(missionStorageKey(id,'doc-mission',i),null);save(missionStorageKey(id,'sheet-mission',i),null);save(missionStorageKey(id,'python-lab',i),null);save(missionStorageKey(id,'project-lab',i),null);save(missionStorageKey(id,'project-output',i),null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
     const journal=el(host,'div','','lab-actions'), progress=el(host,'progress');progress.max=6;progress.style.width='100%';progress.setAttribute('aria-label','Напредък');
     const stageHost=el(host,'div');
     function draw(){
@@ -1192,7 +1334,7 @@
         const next=button(stageHost,'Продължи →',()=>{done++;save(key,done);draw();stageHost.scrollIntoView({block:'start'});});next.focus();
       };
       const practice=foundationLabs[id+'/'+done];
-      if(spec?.pythonLab)pythonMissionLab(tasks,id,done,spec,advance);else if(spec?.python)runPython(tasks,id+'/mission-python/'+done,[0,title,'python',theory,spec.task,spec.expected,'',{code:spec.code,input:spec.input}],advance,[spec.hint]);else if(spec?.sheet)sheetMissionLab(tasks,id,done,spec,advance);else if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
+      if(spec?.projectLab)projectMissionLab(tasks,id,done,spec,advance);else if(spec?.pythonLab)pythonMissionLab(tasks,id,done,spec,advance);else if(spec?.python)runPython(tasks,id+'/mission-python/'+done,[0,title,'python',theory,spec.task,spec.expected,'',{code:spec.code,input:spec.input}],advance,[spec.hint]);else if(spec?.sheet)sheetMissionLab(tasks,id,done,spec,advance);else if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
     }
     draw();
   }

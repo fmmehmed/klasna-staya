@@ -55,7 +55,9 @@
     30:['80.py','88.py'],31:['78.py','83.py','86.py','93.py'],
     32:['81.py','74.py'],33:['85.py','89.py','81.py'],34:['75.py','85.py','93.py']
   };
+  const projectBookFiles={35:["95.pptx"],36:[],37:["95.pptx","96.xlsx","97.xlsx"],38:["96.xlsx","97.xlsx"],39:["98.py"],40:["95.pptx","98.py"]};
   function bookFiles(number,entry) {
+    if(Object.hasOwn(projectBookFiles,number))return datasets.filter(x=>projectBookFiles[number].includes(x.file));
     if(sheetBookFiles[number])return datasets.filter(x=>sheetBookFiles[number].includes(x.file));
     if(pythonBookFiles[number])return datasets.filter(x=>pythonBookFiles[number].includes(x.file));
     if(number===3||number===4)return datasets.filter(x=>x.folder==='42'||['107.jpg','108.jpg'].includes(x.file));
