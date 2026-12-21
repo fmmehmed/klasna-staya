@@ -35,27 +35,26 @@
     const filter = document.getElementById('unit-filter');
     const count = document.getElementById('topic-result-count');
     if (!results || !search || !filter) return;
-    filter.replaceChildren(new Option('Всички раздели', ''), ...grade7Units.map((unit, i) => new Option(unit, String(i))));
+    filter.replaceChildren(new Option('Всички раздели', ''), ...grade7BookUnits.map((unit, i) => new Option(unit, String(i))));
     function draw() {
       results.replaceChildren();
       const words = clean(search.value).split(' ');
       let total = 0;
-      grade7Units.forEach((unit, index) => {
+      grade7BookUnits.forEach((unit, index) => {
         if (filter.value !== '' && Number(filter.value) !== index) return;
-        const rows = grade7Lessons.map((item, i) => [item, i + 1])
-          .filter(([[group, title], id]) => visible(id) && group === index &&
-            words.every(word => clean(id + ' ' + unit + ' ' + title).includes(word)));
+        const rows = grade7BookCatalog.filter(([number, group, title]) => group === index &&
+            words.every(word => clean(number + ' ' + unit + ' ' + title).includes(word)));
         if (!rows.length) return;
         const section = el(results, 'section', '', 'topic-section');
         el(section, 'h2', unit);
         const list = el(section, 'div', '', 'topic-list');
-        for (const [[, title], id] of rows) {
+        for (const [number,,title,kind,id] of rows) {
           const row = el(list, 'a', '', 'topic-row');
-          row.href = link(id);
-          el(row, 'span', String(id).padStart(2, '0'), 'topic-code');
+          row.href = grade7BookLink(number);
+          el(row, 'span', String(number).padStart(2, '0'), 'topic-code');
           const titleBox=el(row,'span','','topic-title');
           el(titleBox,'strong',title);
-          el(titleBox,'small',grade7HourKind(id)).style.display='block';
+          el(titleBox,'small',kind).style.display='block';
           el(row, 'span', (foundations[id]?retrieve(id+'/mission-v1',0)===6:retrieve(id+'/passed',false)) ? '✓' : '→').setAttribute('aria-hidden', 'true');
         }
         total += rows.length;
@@ -98,10 +97,10 @@
     38: ["За проверката въведи 20, 4, 7 и 5 на отделни редове. Първото число е бюджетът.","Запази първия print() за общия разход. На втория ред изведи разликата между бюджета и сбора на трите разхода."],
   };
 
-  function runPython(host, id, lesson, complete) {
+  function runPython(host, id, lesson, complete, hints=pythonHints[id]||[]) {
     const [,,,,task,expected,,config] = lesson;
     el(host, 'p', task);
-    for (const [index, hint] of pythonHints[id].entries()) {
+    for (const [index, hint] of hints.entries()) {
       const details = el(host, 'details');
       el(details, 'summary', 'Подсказка ' + (index + 1));
       el(details, 'p', hint);
@@ -597,7 +596,9 @@
     host.append(feedback);
   }
 
-  Object.assign(foundations,grade7DocumentMissions);
+  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions);
+  foundationLabs['104/1']={kind:'settings'};
+  foundationLabs['104/2']={kind:'scan'};
   // Учебен редактор на таблици. Всяка задача има независимо, локално състояние.
   function documentMissionLab(host,id,stage,spec,complete){
     const key=id+'/doc-mission/'+stage;
@@ -752,8 +753,8 @@
     const m=foundations[id], key=id+'/mission-v1';
     let done=Number(retrieve(key,0));if(!Number.isInteger(done)||done<0||done>6)done=0;
     host.replaceChildren();
-    el(host,'h2',m.name);el(host,'p',m.story);el(host,'p','6 етапа · 25–35 минути · работи внимателно и обяснявай решенията си.');
-    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(id+'/doc-mission/'+i,null);save(id+'/foundation-lab/'+i,null);}location.reload();}});
+    el(host,'h2',m.name);el(host,'p',m.story);el(host,'p',id>=100?'6 етапа · работи внимателно и обяснявай решенията си.':'6 етапа · 25–35 минути · работи внимателно и обяснявай решенията си.');
+    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(id+'/doc-mission/'+i,null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
     const journal=el(host,'div','','lab-actions'), progress=el(host,'progress');progress.max=6;progress.style.width='100%';progress.setAttribute('aria-label','Напредък');
     const stageHost=el(host,'div');
     function draw(){
@@ -768,15 +769,16 @@
         const next=button(stageHost,'Продължи →',()=>{done++;save(key,done);draw();stageHost.scrollIntoView({block:'start'});});next.focus();
       };
       const practice=foundationLabs[id+'/'+done];
-      if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
+      if(spec?.python)runPython(tasks,id+'/mission-python/'+done,[0,title,'python',theory,spec.task,spec.expected,'',{code:spec.code,input:spec.input}],advance,[spec.hint]);else if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
     }
     draw();
   }
 
-  function lesson(main,id) {
-    const item=grade7Lessons[id-1];
-    if(!item||!visible(id)){location.hash='7';return;}
-    const [unit,title,type,theory,prompt,answer,wrong]=item;
+  function lesson(main,id,book=null) {
+    const item=grade7Lessons[id-1] || (book && foundations[id] ? [book[1],book[2],'case',foundations[id].story,'','',''] : null);
+    if(!item||(!book&&!visible(id))){location.hash='7';return;}
+    const [unit,legacyTitle,type,theory,prompt,answer,wrong]=item;
+    const title=book?book[2]:legacyTitle;
     document.body.classList.remove('lesson-focus');
     main.replaceChildren();
     const tools=el(main,'div','','lab-actions');
@@ -789,7 +791,7 @@
     });
     fullscreen.setAttribute('aria-pressed','false');
     const heading=el(main,'section','','hero study-heading');
-    el(heading,'div','КМИТ · 7. клас · Час '+id+' · '+grade7HourKind(id)+' · '+grade7Units[unit],'eyebrow');
+    el(heading,'div','КМИТ · 7. клас · Тема '+(book?book[0]:id)+' · '+(book?book[3]:grade7HourKind(id))+' · '+(book?grade7BookUnits[book[1]]:grade7Units[unit]),'eyebrow');
     el(heading,'h1',title);
     const learn=el(main,'section','','topic-content');
     el(learn,'h2','Разучи');
@@ -800,9 +802,9 @@
     const passed=el(navigation,'p','Часът е отбелязан като завършен.');
     passed.setAttribute('role','status');
     passed.hidden=true;
-    const following=nextId(id);
+    const following=book?(grade7BookCatalog[grade7BookCatalog.indexOf(book)+1]?.[0]??null):nextId(id);
     const next= following!==null?el(navigation,'a','Следващ час →'):null;
-    if(next){next.href=link(following);next.hidden=true;}
+    if(next){next.href=book?grade7BookLink(following):link(following);next.hidden=true;}
     function complete(){
       save(id+'/passed',true);passed.hidden=false;
       if(next)next.hidden=false;
@@ -827,8 +829,8 @@
     main.insertAdjacentHTML('beforeend',footer());
   }
 
-  vocationalSearchTopics.push(...grade7Lessons.map(([unit,title],i)=>
-    ({grade:7,title,unit:grade7Units[unit],href:link(i+1),id:i+1})).filter(t=>visible(t.id)));
+  vocationalSearchTopics.push(...grade7BookCatalog.map(([number,unit,title])=>
+    ({grade:7,title,unit:grade7BookUnits[unit],href:grade7BookLink(number),id:number})));
   const previous=render;
   render=function(){
     previous();
@@ -838,6 +840,8 @@
     else {
       const match=route.match(/^#lesson-7-(\d+)$/);
       if(match)lesson(main,Number(match[1]));
+      const bookMatch=route.match(/^#textbook-7-(\d+)$/);
+      if(bookMatch){const entry=grade7BookByNumber.get(Number(bookMatch[1]));if(entry)lesson(main,entry[4],entry);else location.hash='7';}
     }
   };
   render();

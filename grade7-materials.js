@@ -74,6 +74,8 @@
     previous();
     const match=location.hash.match(/^#lesson-7-(\d+)$/);
     if (match) attach(Number(match[1]));
+    const bookMatch=location.hash.match(/^#textbook-7-(\d+)$/);
+    if(bookMatch){const entry=grade7BookByNumber.get(Number(bookMatch[1]));if(entry&&entry[4]<100)attach(entry[4]);}
     if (location.hash === '#7') attach();
   };
   render();

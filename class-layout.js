@@ -22,7 +22,7 @@
     const status = document.getElementById('home-topic-status');
     if (!input || !filter || !results || !status) return;
     const entries = [
-      ...Object.entries(resourceBank).filter(([grade]) => grade !== "5").flatMap(([grade, topics]) => topics.map(topic => ({
+      ...Object.entries(resourceBank).filter(([grade]) => grade !== "5" && grade !== "7").flatMap(([grade, topics]) => topics.map(topic => ({
         grade: Number(grade), title: topic.title, unit: topic.unit,
         href: '#resource-' + grade + '-' + topic.id
       }))),
