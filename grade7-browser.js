@@ -1,6 +1,8 @@
 (() => {
   const clean = value => String(value).trim().toLocaleLowerCase('bg').replace(/\s+/g, ' ');
   const link = id => '#lesson-7-' + id;
+  const visible = id => !grade7ExcludedHours.has(id);
+  const nextId = id => {do {id++;} while(!visible(id));return id<=grade7Lessons.length?id:null;};
   const el = (parent, tag, text, className) => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -41,7 +43,7 @@
       grade7Units.forEach((unit, index) => {
         if (filter.value !== '' && Number(filter.value) !== index) return;
         const rows = grade7Lessons.map((item, i) => [item, i + 1])
-          .filter(([[group, title], id]) => group === index &&
+          .filter(([[group, title], id]) => visible(id) && group === index &&
             words.every(word => clean(id + ' ' + unit + ' ' + title).includes(word)));
         if (!rows.length) return;
         const section = el(results, 'section', '', 'topic-section');
@@ -51,8 +53,10 @@
           const row = el(list, 'a', '', 'topic-row');
           row.href = link(id);
           el(row, 'span', String(id).padStart(2, '0'), 'topic-code');
-          el(row, 'strong', title, 'topic-title');
-          el(row, 'span', retrieve(id + '/passed', false) ? '✓' : '→').setAttribute('aria-hidden', 'true');
+          const titleBox=el(row,'span','','topic-title');
+          el(titleBox,'strong',title);
+          el(titleBox,'small',grade7HourKind(id)).style.display='block';
+          el(row, 'span', (id<=2?retrieve(id+'/mission-v1',0)===6:retrieve(id+'/passed',false)) ? '✓' : '→').setAttribute('aria-hidden', 'true');
         }
         total += rows.length;
       });
@@ -478,9 +482,64 @@
       complete();
     };
   }
+
+  // Първите две пълни мисии надграждат кратките казуси и пазят старите адреси.
+  const foundations = {
+    1:{name:'Компютър за училищното студио',story:'Подготви компютър за видео, звук и презентации. Разчети конфигурацията, избери компоненти и провери дали отговаря на нуждите.',stages:[
+      ['Разпознай компонентите','Процесорът (CPU) изпълнява инструкции. Дънната платка свързва компонентите. Захранващият блок подава електрическа енергия.',
+        [['Кой изпълнява инструкциите?','Процесор','Дънна платка'],['Кой свързва компонентите?','Дънна платка','SSD'],['Кой подава енергия?','Захранващ блок','Мрежова карта']]],
+      ['Памет и съхранение','RAM пази текущите данни само при захранване. ROM е енергонезависима памет, а SSD и HDD са устройства за съхранение на файлове.',
+        [['Къде се намират текущите данни на редактора?','RAM','SSD'],['Къде да запазиш видеото за утре?','SSD','RAM'],['Коя памет запазва съдържанието без захранване?','ROM','RAM']]],
+      ['Разчети техническите параметри','Тактова честота се измерва в Hz (често GHz). RAM и дисков капацитет се означават с GB. Повече RAM улеснява едновременната работа с приложения.',
+        [['3,2 GHz описва...','Тактова честота','Размер на файла'],['16 GB RAM означава...','Капацитет на оперативната памет','Скорост на интернет'],['512 GB SSD описва...','Капацитет за съхранение','Брой ядра']]],
+      ['Избери подходяща конфигурация','За студиото са нужни поне 16 GB RAM и 512 GB SSD. Сравнявай всички изисквания, а не само един параметър.',
+        [['Компютър А: 8 GB RAM, 1 TB SSD. Покрива ли условията?','Не, RAM е недостатъчна','Да, SSD е голям'],['Компютър Б: 16 GB RAM, 512 GB SSD. Покрива ли условията?','Да','Не'],['Компютър В: 32 GB RAM, 256 GB SSD. Какво липсва?','Достатъчен капацитет на SSD','Достатъчно RAM']]],
+      ['Практическа конфигурация','Избери компоненти за система, която записва говор, показва видео и работи в училищната мрежа.',
+        [['За запис на говор','Микрофон и звукова карта','Монитор и мрежова карта'],['За обработване и показване на графика','Видеокарта','Захранващ блок'],['За свързване към мрежа','Мрежова карта','Звукова карта'],['При 80 GB свободно място и проект от 25+35 GB остава...','20 GB','45 GB']]],
+      ['Финален приемателен тест','Проверката е успешна, когато конфигурацията отговаря на задачата и работи с избрания софтуер.',
+        [['Кой план е разумен?','Сравни изискванията и направи пробен монтаж','Купи само по цвят'],['Защо 3,8 GHz не гарантира по-бърз компютър от 3,2 GHz?','Архитектурата и другите параметри също влияят','GHz измерва капацитет на SSD'],['При недостиг на място за клиповете какво е подходящо?','Повече дисково пространство','По-голям монитор']]]
+    ]},
+    2:{name:'Киберщаб: защита на кабинета',story:'В учебен симулатор ще провериш файлове и ще реагираш на предупреждения. Не използваме реални пароли или истински подозрителни файлове.',stages:[
+      ['Разпознай заплахата','Вирусът е вид зловреден софтуер, който може да заразява файлове. Троянският софтуер се представя за полезен, а ransomware може да блокира достъпа до данни.',
+        [['Файл се представя за игра, но извършва вредни действия.','Троянски софтуер','Резервно копие'],['Софтуер блокира файловете и иска откуп.','Изнудващ софтуер','Текстов редактор'],['Неочакван прозорец доказва ли сам по себе си зараза?','Не, трябва проверка','Да, винаги']]],
+      ['Изгради защитата','Актуализациите поправят слабости, антивирусната защита търси заплахи, а резервното копие помага при загуба на данни.',
+        [['Кое помага при загуба на документи?','Отделно резервно копие','Смяна на тапета'],['Кое намалява риска от известни уязвимости?','Актуализации','Изключване на защитата'],['Откъде е разумно да се изтегля програма?','Проверен и разрешен източник','Случайна реклама']]],
+      ['Настрой виртуална защита','Това е учебна симулация. На училищен компютър настройките се променят само с разрешение.',
+        [['Защита в реално време','Включена','Изключена'],['Обновяване на определенията за заплахи','Автоматично','Никога'],['Проверка на изтеглени файлове','Включена','Изключена']]],
+      ['Прочети предупрежденията','Карантината изолира подозрителния файл. Не го стартирай за проба. Съобщи на отговорника.',
+        [['Заплаха в Изтегляния. Какво избираш?','Карантина и уведомяване','Отвори файла'],['Защитата е остаряла.','Уведоми учителя за актуализация','Игнорирай'],['Писмо иска паролата ти.','Не я споделяй и провери подателя','Изпрати паролата']]],
+      ['Практически кабинет','Наблюдаваш три измислени инцидента. Избери действие, което запазва данните и не увеличава риска.',
+        [['Непозната флаш памет е намерена на пода.','Предай я на учителя, без да я включваш','Провери какво има в нея'],['Реклама иска да изключиш антивирусната защита.','Откажи и затвори рекламата','Изключи защитата'],['Файл е изолиран, но ти трябва за проекта.','Поискай проверено копие от учителя','Възстанови го без проверка']]],
+      ['Възстановяване и отчет','След проверка от отговорника използвай чисто резервно копие, тествай работата и опиши наблюдаваното без лични данни.',
+        [['След инцидент кое възстановява документите?','Проверено резервно копие','Нова парола за игра'],['Какво съдържа точният сигнал?','Наблюдавано предупреждение и засегнат файл','Истинската ти парола'],['Кога приключва проверката?','След потвърждение от отговорника и контролен тест','Когато прозорецът изчезне']]]
+    ]}
+  };
+  function foundationMission(host,id,complete){
+    const m=foundations[id], key=id+'/mission-v1';
+    let done=Number(retrieve(key,0));if(!Number.isInteger(done)||done<0||done>6)done=0;
+    host.replaceChildren();
+    el(host,'h2',m.name);el(host,'p',m.story);el(host,'p','6 етапа · работи внимателно и обяснявай решенията си.');
+    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);location.reload();}});
+    const journal=el(host,'div','','lab-actions'), progress=el(host,'progress');progress.max=6;progress.style.width='100%';progress.setAttribute('aria-label','Напредък');
+    const stageHost=el(host,'div');
+    function draw(){
+      progress.value=done;journal.replaceChildren();stageHost.replaceChildren();
+      m.stages.forEach(([title],i)=>{const chip=el(journal,'span',(i<done?'✓ ':i===done?'▶ ':'🔒 ')+(i+1)+'. '+title,'pill');});
+      if(done===6){el(stageHost,'h3','🏆 Мисията е изпълнена!');el(stageHost,'p','Обясни на съученик две от решенията си.');complete();return;}
+      const [title,theory,questions]=m.stages[done];
+      el(stageHost,'h3','Етап '+(done+1)+': '+title);el(stageHost,'p',theory);
+      const hint=el(stageHost,'details');el(hint,'summary','💡 Подсказка');el(hint,'p',theory);
+      const tasks=el(stageHost,'section');check(tasks,questions,()=>{
+        tasks.querySelectorAll('select,button').forEach(x=>x.disabled=true);
+        const next=button(stageHost,'Продължи →',()=>{done++;save(key,done);draw();stageHost.scrollIntoView({block:'start'});});next.focus();
+      });
+    }
+    draw();
+  }
+
   function lesson(main,id) {
     const item=grade7Lessons[id-1];
-    if(!item){location.hash='7';return;}
+    if(!item||!visible(id)){location.hash='7';return;}
     const [unit,title,type,theory,prompt,answer,wrong]=item;
     document.body.classList.remove('lesson-focus');
     main.replaceChildren();
@@ -494,7 +553,7 @@
     });
     fullscreen.setAttribute('aria-pressed','false');
     const heading=el(main,'section','','hero study-heading');
-    el(heading,'div','7. клас · Час '+id+' · '+grade7Units[unit],'eyebrow');
+    el(heading,'div','КМИТ · 7. клас · Час '+id+' · '+grade7HourKind(id)+' · '+grade7Units[unit],'eyebrow');
     el(heading,'h1',title);
     const learn=el(main,'section','','topic-content');
     el(learn,'h2','Разучи');
@@ -505,16 +564,19 @@
     const passed=el(navigation,'p','Часът е отбелязан като завършен.');
     passed.setAttribute('role','status');
     passed.hidden=true;
-    const next= id<grade7Lessons.length?el(navigation,'a','Следващ час →'):null;
-    if(next){next.href=link(id+1);next.hidden=true;}
+    const following=nextId(id);
+    const next= following!==null?el(navigation,'a','Следващ час →'):null;
+    if(next){next.href=link(following);next.hidden=true;}
     function complete(){
       save(id+'/passed',true);passed.hidden=false;
       if(next)next.hidden=false;
     }
-    if(retrieve(id+'/passed',false))complete();
-    if(type==='python'){
+    if(foundations[id]){ foundationMission(work,id,complete); }
+    else if(type==='python'){
+      if(retrieve(id+'/passed',false))complete();
       runPython(work,id,item,complete);
     }else{
+      if(retrieve(id+'/passed',false))complete();
       if(type==='doc')documentLab(work,id);
       if(type==='sheet')sheet(work,id);
       if(type==='slides'||type==='media')media(work,id,type==='slides');
@@ -530,7 +592,7 @@
   }
 
   vocationalSearchTopics.push(...grade7Lessons.map(([unit,title],i)=>
-    ({grade:7,title,unit:grade7Units[unit],href:link(i+1)})));
+    ({grade:7,title,unit:grade7Units[unit],href:link(i+1),id:i+1})).filter(t=>visible(t.id)));
   const previous=render;
   render=function(){
     previous();
