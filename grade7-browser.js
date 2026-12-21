@@ -829,7 +829,7 @@
         const formatted=fmt==='decimal'&&Number.isFinite(n)?n.toFixed(2).replace('.',','):String(Math.round(n*1e8)/1e8);
         out.textContent=v.startsWith('=')?(Number.isFinite(n)?'= '+formatted:'Невалидна формула'):fmt==='decimal'&&v.trim()&&Number.isFinite(n)?formatted:'';
       });
-      if(model.chart){renderChart();if(chartView==='data'&&model.chart.sheet)chartPanel.hidden=true;}
+      if(model.chart)renderChart();
     }
     function format(prop,val){const a=selected();if(!a.length)return;for(const cell of a){model.styles[cell]||={};model.styles[cell][prop]=val;}persist();draw();status.textContent='Приложено към '+canonical(selection.value)+'.';}
     if(spec.ops.includes('format')){
@@ -979,7 +979,7 @@
       if(typeof ResizeObserver!=='undefined'){const resize=new ResizeObserver(()=>{if(!chartPanel.isConnected){resize.disconnect();return;}if(!chartPanel.hidden&&model.chart&&Math.max(300,Math.min(680,Math.floor(chartPanel.clientWidth||680)))!==canvas.width)renderChart();});resize.observe(chartPanel);}
       function switchSheet(to){
         if(to==='chart'&&!model.chart?.sheet){status.textContent='Първо копирай диаграмата в отделен лист.';return;}
-        chartView=to;scroll.hidden=to==='chart';chartPanel.hidden=!model.chart||to==='data'&&model.chart.sheet;dataTab.setAttribute('aria-pressed',String(to==='data'));graphTab.setAttribute('aria-pressed',String(to==='chart'));
+        chartView=to;scroll.hidden=to==='chart';chartPanel.hidden=!model.chart;dataTab.setAttribute('aria-pressed',String(to==='data'));graphTab.setAttribute('aria-pressed',String(to==='chart'));
         if(to==='chart'){model.actions.push('chart-view');persist();renderChart();}
       }
       function restoreFields(){const c=model.chart;type.value=c?.type||'';title.value=c?.title||'';scale.value=String(c?.max||20);legend.checked=c?.legend??true;labels.checked=c?.labels??false;scale.disabled=type.value==='pie';}
