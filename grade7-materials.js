@@ -64,7 +64,11 @@
     50:["142.pptx","148.jpg","161.jpg","181.jpg"],
     51:["142.pptx","147.mp4","136.mp3","181.jpg","182.mp3","185.mp4"]
   };
+  // Теми 52–53 са самостоятелни браузърни симулации. Старите папки с ID 49
+  // съдържат несвързани файлове и не бива да се показват като учебни ресурси.
+  const internetBookFiles={52:[],53:[]};
   function bookFiles(number,entry) {
+    if(Object.hasOwn(internetBookFiles,number))return datasets.filter(x=>internetBookFiles[number].includes(x.file));
     if(Object.hasOwn(presentationBookFiles,number))return datasets.filter(x=>presentationBookFiles[number].includes(x.file));
     if(Object.hasOwn(videoBookFiles,number))return datasets.filter(x=>videoBookFiles[number].includes(x.file));
     if(Object.hasOwn(projectBookFiles,number))return datasets.filter(x=>projectBookFiles[number].includes(x.file));
