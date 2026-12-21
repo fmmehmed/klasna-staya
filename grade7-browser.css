@@ -19,3 +19,13 @@
 .g7-bar meter { width: min(60%, 20rem); }
 .g7-canvas { display: block; max-width: 100%; height: auto; border-radius: .65rem; }
 .g7-field input[type="checkbox"] { width: 1.25rem; height: 1.25rem; }
+
+/* Само учебните таблици на 7. клас. */
+.g7-mission-tools { align-items: end; flex-wrap: wrap; }
+.g7-mission-tools .g7-field { margin: 0; max-width: 6rem; }
+.g7-edit-table td { min-width: 8rem; }
+.g7-edit-table .g7-chosen { outline: 2px solid #34a4d5; outline-offset: -2px; }
+.g7-edit-table th { font-size: .85rem; }
+.g7-edit-table caption { font-weight: 700; text-align: left; padding: .5rem; }
+.g7-lab-status { min-height: 1.5em; }
+.g7-mission-tools .g7-select-field { max-width: 100%; min-width: 8rem; }

@@ -56,7 +56,7 @@
           const titleBox=el(row,'span','','topic-title');
           el(titleBox,'strong',title);
           el(titleBox,'small',grade7HourKind(id)).style.display='block';
-          el(row, 'span', (id<=2?retrieve(id+'/mission-v1',0)===6:retrieve(id+'/passed',false)) ? '✓' : '→').setAttribute('aria-hidden', 'true');
+          el(row, 'span', (foundations[id]?retrieve(id+'/mission-v1',0)===6:retrieve(id+'/passed',false)) ? '✓' : '→').setAttribute('aria-hidden', 'true');
         }
         total += rows.length;
       });
@@ -461,11 +461,12 @@
   ];
   function check(host, questions, complete) {
     const form=el(host,'form');
-    const fields = questions.map(([question, answer, wrong],index)=>{
+    const fields = questions.map(([question, answer, ...wrong],index)=>{
       const label=el(form,'label',question,'g7-field');
       const select=el(label,'select');select.required=true;
       select.append(new Option('Избери отговор',''));
-      for(const value of (index%2?[answer,wrong]:[wrong,answer]))select.append(new Option(value,value));
+      const choices=[...wrong];choices.splice((index+1)%(wrong.length+1),0,answer);
+      for(const value of choices)select.append(new Option(value,value));
       return [select,answer];
     });
     const checkButton=el(form,'button','Провери решението','action');
@@ -514,25 +515,260 @@
         [['След инцидент кое възстановява документите?','Проверено резервно копие','Нова парола за игра'],['Какво съдържа точният сигнал?','Наблюдавано предупреждение и засегнат файл','Истинската ти парола'],['Кога приключва проверката?','След потвърждение от отговорника и контролен тест','Когато прозорецът изчезне']]]
     ]}
   };
+  // Практически симулации в първите две мисии: без реални системни промени.
+  const foundationLabs={
+    '1/3':{kind:'computer'},
+    '1/4':{kind:'equipment'},
+    '2/2':{kind:'settings'},
+    '2/3':{kind:'scan'},
+    '2/4':{kind:'incident'}
+  };
+  function foundationPractice(host,id,stage,spec,complete){
+    const key=id+'/foundation-lab/'+stage;
+    const state=retrieve(key,{});
+    const feedback=el(host,'p');feedback.setAttribute('role','status');
+    const area=el(host,'div');
+    function remember(k,v){state[k]=v;save(key,state);feedback.textContent='';}
+    function select(label,values,k){
+      const wrap=el(area,'label',label,'g7-field');
+      const control=el(wrap,'select');control.append(new Option('Избери',''));
+      values.forEach(([v,t])=>control.append(new Option(t,v)));control.value=state[k]||'';
+      control.onchange=()=>remember(k,control.value);return control;
+    }
+    function numeric(label,k){const v=field(area,label,state[k]||'');v.type='number';v.oninput=()=>remember(k,v.value);return v;}
+    function grid(head,rows){const sc=el(area,'div','','g7-scroll'),t=el(sc,'table','','g7-table bordered');const h=el(t,'tr');head.forEach(v=>el(h,'th',v));rows.forEach(row=>{const tr=el(t,'tr');row.forEach(v=>el(tr,'td',v));});return t;}
+    let validate;
+    if(spec.kind==='computer'){
+      el(area,'p','Студиото разполага с бюджет 1100 условни единици. Нужни са поне 16 GB RAM, 512 GB SSD и най-малко 4 ядра. Сравни таблицата и избери работеща конфигурация.');
+      grid(['Модел','Ядра','RAM','SSD','Цена'],[['А','4','8 GB','1024 GB','850'],['Б','6','16 GB','512 GB','1050'],['В','8','32 GB','256 GB','1100'],['Г','6','16 GB','1024 GB','1250']]);
+      select('Избран компютър',[['a','А'],['b','Б'],['c','В'],['d','Г']],'machine');
+      numeric('Колко единици остават от бюджета?','remaining');
+      select('Защо модел Г не е подходящ?',[['ssd','SSD е малък'],['budget','Надвишава бюджета'],['ram','RAM е недостатъчна']],'reason');
+      validate=()=>state.machine!=='b'?'Сравни и трите технически изисквания и цената.':Number(state.remaining)!==50||!state.remaining?'Извади цената на избрания модел от бюджета.':state.reason!=='budget'?'Сравни цената на Г с 1100.':'';
+    }else if(spec.kind==='equipment'){
+      el(area,'p','Комплектовай учебно студио. Сравни предназначението на компонентите. Всеки избор трябва да изпълни конкретна задача.');
+      const opts=[['cpu','Процесор'],['mic','Микрофон'],['sound','Звукова карта'],['video','Видеокарта'],['net','Мрежова карта'],['power','Захранващ блок'],['disk','SSD']];
+      select('Устройство за запис на говор',opts,'mic');
+      select('Обработване на звуковия сигнал',opts,'sound');
+      select('Обработване на графика',opts,'video');
+      select('Свързване към локална мрежа',opts,'net');
+      select('Запазване на видеото след изключване',opts,'disk');
+      el(area,'p','На SSD има 80 GB свободно място. Двата клипа заемат 25 GB и 35 GB.');
+      numeric('Колко GB ще останат свободни?','remaining');
+      validate=()=>{for(const k of ['mic','sound','video','net','disk'])if(state[k]!==k)return 'Провери съответствието между избрания компонент и задачата.';return Number(state.remaining)===20&&state.remaining?'':'Събери размерите на клиповете и извади сбора от свободното място.';};
+    }else if(spec.kind==='settings'){
+      el(area,'p','Това е виртуален панел на антивирусна програма. Настрой защитата за училищния кабинет и избери колко често да има проверка.');
+      const onoff=[['off','Изключена'],['on','Включена']];
+      select('Защита в реално време',onoff,'realtime');
+      select('Обновяване на определенията',[['manual','Никога'],['auto','Автоматично']],'update');
+      select('Проверка на изтеглени файлове',onoff,'downloads');
+      select('Планирана проверка',[['never','Никога'],['weekly','Веднъж седмично']],'schedule');
+      validate=()=>state.realtime==='on'&&state.update==='auto'&&state.downloads==='on'&&state.schedule==='weekly'?'':'Провери всички настройки: активна защита, обновяване и планирана проверка.';
+    }else if(spec.kind==='scan'){
+      el(area,'p','Пусни учебно сканиране на три измислени файла. Нито един не е истински файл. След сканирането избери действие според съобщението.');
+      const results=el(area,'div');
+      function drawScan(){
+        results.replaceChildren();
+        if(!state.scanned)return;
+        const t=el(results,'table','','g7-table bordered'),h=el(t,'tr');
+        ['Файл','Съобщение'].forEach(v=>el(h,'th',v));
+        [['урок.txt','Няма открита заплаха'],['непозната-игра.exe','Открита заплаха'],['архив.zip','Не е проверен']].forEach(row=>{const tr=el(t,'tr');row.forEach(v=>el(tr,'td',v));});
+      }
+      button(area,'Сканирай файловете',()=>{remember('scanned',true);drawScan();});
+      drawScan();
+      select('урок.txt',[['isolate','Постави под карантина'],['keep','Остави след проверката']],'clean');
+      select('непозната-игра.exe',[['open','Отвори за проба'],['isolate','Карантина и уведомяване на учителя']],'danger');
+      select('архив.zip',[['scan','Заяви допълнителна проверка'],['open','Отвори без проверка']],'unknown');
+      validate=()=>!state.scanned?'Първо пусни сканиране.':state.clean!=='keep'||state.danger!=='isolate'||state.unknown!=='scan'?'Свери действията със съобщенията от сканирането.':'';
+    }else{
+      el(area,'p','Кабинетът има три измислени сигнала. Избери действие за всеки. Не извършваме действия с реални устройства или файлове.');
+      select('Непозната флаш памет е намерена на пода.',[['use','Включи я'],['report','Предай я на учителя, без да я включваш']],'usb');
+      select('Реклама иска изключване на антивирусната защита.',[['close','Затвори рекламата, без да изключваш защитата'],['disable','Изключи защитата']],'ad');
+      select('Файл в карантината е нужен за проекта.',[['restore','Възстанови без проверка'],['copy','Поискай проверено копие от учителя']],'file');
+      select('Какво ще запишеш в сигнала до учителя?',[['password','Парола и лични данни'],['detail','Наблюдавано предупреждение и име на файла']],'report');
+      validate=()=>state.usb==='report'&&state.ad==='close'&&state.file==='copy'&&state.report==='detail'?'':'Прегледай безопасните действия и съдържанието на сигнала.';
+    }
+    button(host,'Провери задачата',()=>{
+      const error=validate();feedback.textContent=error||'Вярно решение. Можеш да продължиш!';
+      if(error)return;
+      host.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);
+      complete();
+    });
+    host.append(feedback);
+  }
+
+  Object.assign(foundations,grade7DocumentMissions);
+  // Учебен редактор на таблици. Всяка задача има независимо, локално състояние.
+  function documentMissionLab(host,id,stage,spec,complete){
+    const key=id+'/doc-mission/'+stage;
+    const cell=text=>({text,bg:'',bold:false,align:'left',border:false});
+    const init=()=>spec.docs.map(d=>({title:d.title,rows:d.rows.map(row=>row.map(cell)),template:d.template||'plain',merged:d.merged||null,actions:[]}));
+    let docs=retrieve(key,null) || init();
+    let current=0,r=0,c=0,clipboard=null,scope='cell',locked=false;
+    const op=kind=>spec.ops.includes(kind);
+    el(host,'p',spec.instruction);
+    const toolbar=el(host,'div','','lab-actions g7-mission-tools');
+    const status=el(host,'p','','g7-lab-status');status.setAttribute('role','status');
+    const scroll=el(host,'div','','g7-scroll');
+    const table=el(scroll,'table','','g7-table g7-edit-table');
+    const actions=el(host,'div','','lab-actions');
+    const feedback=el(host,'p');feedback.setAttribute('role','status');
+    const pickerLabel=el(toolbar,'label','Активен документ','g7-field g7-select-field');const picker=el(pickerLabel,'select');picker.setAttribute('aria-label','Активен документ');
+    docs.forEach((d,i)=>picker.append(new Option(d.title,String(i))));
+    picker.onchange=()=>{current=Number(picker.value);r=c=0;draw();};
+    if(docs.length===1)pickerLabel.hidden=true;
+    function control(label,cb){return button(toolbar,label,()=>{if(!locked)cb();});}
+    function select(label,values){const wrap=el(toolbar,'label',label,'g7-field g7-select-field');const e=el(wrap,'select');e.setAttribute('aria-label',label);for(const [v,t] of values)e.append(new Option(t,v));return e;}
+    function currentDoc(){return docs[current];}
+    function note(msg){status.textContent=msg;}
+    function persist(){save(key,docs);feedback.textContent='';}
+    function update(msg){persist();draw();if(msg)note(msg);}
+    function selected(){return currentDoc().rows[r]?.[c];}
+    function record(action){currentDoc().actions.push(action);}
+    function hasTable(){if(!selected()){note('Първо създай таблица и избери клетка.');return false;}return true;}
+    function structural(){if(!hasTable())return false;if(currentDoc().merged){note('Първо раздели обединената клетка.');return false;}return true;}
+    if(op('create')){
+      const rowN=field(toolbar,'Редове','2');rowN.type='number';rowN.min=1;rowN.max=6;
+      const colN=field(toolbar,'Колони','2');colN.type='number';colN.min=1;colN.max=5;
+      control('Създай таблица',()=>{
+        const n=Number(rowN.value),m=Number(colN.value);
+        if(!Number.isInteger(n)||!Number.isInteger(m)||n<1||n>6||m<1||m>5){note('Избери от 1 до 6 реда и от 1 до 5 колони.');return;}
+        if(currentDoc().rows.length&&!confirm('Да заменим ли таблицата в този документ?'))return;
+        Object.assign(currentDoc(),{rows:Array.from({length:n},()=>Array.from({length:m},()=>cell(''))),merged:null,template:'plain',actions:[]});
+        r=c=0;record('create');update('Таблицата е създадена. Попълни клетките.');
+      });
+    }
+    let template;
+    if(op('template')){
+      template=select('Шаблон',[['plain','Изчистен'],['head','Цветно заглавие'],['bands','Редуващи се редове']]);
+      template.onchange=()=>{if(!hasTable())return;currentDoc().template=template.value;update('Шаблонът е приложен. Данните са запазени.');};
+    }
+    function regionCells(d,kind,row,col){
+      if(kind==='all')return d.rows.flat();
+      if(kind==='row')return d.rows[row]||[];
+      if(kind==='col')return d.rows.map(row=>row[col]).filter(Boolean);
+      return [d.rows[row]?.[col]].filter(Boolean);
+    }
+    function format(prop,value){if(!hasTable())return;for(const x of regionCells(currentDoc(),scope,r,c))x[prop]=value;update('Форматирането е приложено.');}
+    if(op('format')){
+      const scopeSelect=select('Област за форматиране',[['cell','Клетка'],['row','Ред'],['col','Колона'],['all','Цяла таблица']]);
+      scopeSelect.onchange=()=>{scope=scopeSelect.value;mark();};
+      control('Рамка',()=>format('border',true));control('Без рамка',()=>format('border',false));
+      control('Удебели',()=>format('bold',true));control('Нормален текст',()=>format('bold',false));
+      const bg=select('Фон',[['','Без собствен фон'],['blue','Светлосин'],['yellow','Светложълт'],['green','Светлозелен']]);
+      control('Приложи фон',()=>format('bg',bg.value));
+      const align=select('Подравняване',[['left','Вляво'],['center','Център'],['right','Вдясно']]);
+      control('Приложи подравняване',()=>format('align',align.value));
+    }
+    if(op('structure')){
+      control('Вмъкни ред след',()=>{if(!structural()||currentDoc().rows.length>=6)return;currentDoc().rows.splice(r+1,0,currentDoc().rows[r].map(()=>cell('')));r++;record('insertRow');update();});
+      control('Изтрий ред',()=>{if(!structural()||currentDoc().rows.length<=1)return;currentDoc().rows.splice(r,1);r=Math.min(r,currentDoc().rows.length-1);record('deleteRow');update();});
+      control('Вмъкни колона след',()=>{if(!structural()||currentDoc().rows[0].length>=5)return;currentDoc().rows.forEach(row=>row.splice(c+1,0,cell('')));c++;record('insertCol');update();});
+      control('Изтрий колона',()=>{if(!structural()||currentDoc().rows[0].length<=1)return;currentDoc().rows.forEach(row=>row.splice(c,1));c=Math.min(c,currentDoc().rows[0].length-1);record('deleteCol');update();});
+      control('Обедини с дясната',()=>{
+        if(!structural()||!currentDoc().rows[r][c+1]){note('Избери клетка, която има съседна клетка вдясно.');return;}
+        const a=selected(),b=currentDoc().rows[r][c+1];
+        if(b.text.trim())a.text=[a.text,b.text].filter(Boolean).join(' ');
+        b.text='';currentDoc().merged=[r,c];record('merge');update('Двете клетки образуват една обща клетка.');
+      });
+      control('Раздели клетка',()=>{
+        const m=currentDoc().merged;if(!m||m[0]!==r||m[1]!==c){note('Избери обединената клетка.');return;}
+        currentDoc().merged=null;record('split');update('Общата клетка е разделена на две.');
+      });
+    }
+    if(op('clipboard')){
+      control('Копирай клетка',()=>{if(!hasTable())return;clipboard={text:selected().text,doc:current,r,c};note('Копирана клетка от '+currentDoc().title+'. Избери целевия документ и клетка.');});
+      control('Постави',()=>{if(!hasTable()||!clipboard){note('Първо копирай клетка.');return;}selected().text=clipboard.text;record('paste:'+clipboard.doc+':'+clipboard.r+':'+clipboard.c+':'+r+':'+c);update('Копието е поставено.');});
+    }
+    function mark(){
+      for(const td of table.querySelectorAll('td[data-r]')){
+        const rr=Number(td.dataset.r),cc=Number(td.dataset.c);
+        td.classList.toggle('g7-chosen',scope==='all'||(scope==='row'&&rr===r)||(scope==='col'&&cc===c)||(scope==='cell'&&rr===r&&cc===c));
+      }
+      note('Активен документ: '+currentDoc().title+(selected()?' · избрана клетка: ред '+(r+1)+', колона '+(c+1):' · няма таблица'));
+    }
+    function draw(){
+      picker.value=String(current);
+      const d=currentDoc();if(template)template.value=d.template;
+      table.replaceChildren();
+      el(table,'caption',d.title+' · '+d.rows.length+' × '+(d.rows[0]?.length||0));
+      if(!d.rows.length){note('Все още няма таблица.');return;}
+      const header=el(table,'tr');el(header,'th','№');
+      d.rows[0].forEach((_,i)=>el(header,'th',String(i+1)));
+      d.rows.forEach((row,rr)=>{
+        const tr=el(table,'tr');el(tr,'th',String(rr+1));
+        row.forEach((x,cc)=>{
+          if(d.merged&&d.merged[0]===rr&&d.merged[1]+1===cc)return;
+          const td=el(tr,'td');td.dataset.r=rr;td.dataset.c=cc;
+          if(d.merged&&d.merged[0]===rr&&d.merged[1]===cc)td.colSpan=2;
+          const background={blue:'#b9e2ff',yellow:'#fff0af',green:'#c6f0d7'}[x.bg] || (d.template!=='plain'&&rr===0?'#b9d8f6':d.template==='bands'&&rr%2===1?'#e1eff9':'');
+          if(background)td.style.backgroundColor=background;
+          if(x.border||d.template!=='plain')td.style.border='1px solid #7690a7';
+          const input=el(td,'input');input.value=x.text;
+          input.setAttribute('aria-label','Ред '+(rr+1)+', колона '+(cc+1));input.disabled=locked;
+          input.style.fontWeight=x.bold||(d.template!=='plain'&&rr===0)?'700':'400';
+          input.style.textAlign=x.align;
+          if(background){input.style.background='transparent';input.style.color='#142c40';}
+          input.onfocus=()=>{r=rr;c=cc;mark();};
+          td.onclick=()=>{if(!locked)input.focus();};
+          input.oninput=()=>{x.text=input.value;persist();};
+        });
+      });
+      mark();
+    }
+    function validate(){
+      for(let i=0;i<spec.expected.length;i++){
+        const d=docs[i],t=spec.expected[i], prefix=d.title+': ';
+        if(d.rows.length!==t.rows.length||d.rows.some((row,j)=>row.length!==t.rows[j].length))return prefix+'провери броя редове и колони.';
+        if(t.template&&d.template!==t.template)return prefix+'избери посочения шаблон.';
+        if('merged' in t&&JSON.stringify(d.merged)!==JSON.stringify(t.merged))return prefix+'провери обединяването или разделянето на клетката.';
+        for(let rr=0;rr<t.rows.length;rr++)for(let cc=0;cc<t.rows[rr].length;cc++){
+          if(clean(d.rows[rr][cc].text)!==clean(t.rows[rr][cc]))return prefix+'провери текста в ред '+(rr+1)+', колона '+(cc+1)+'.';
+        }
+        for(const s of t.styles||[]){
+          const entries=regionCells(d,s.region||'cell',s.r||0,s.c||0);
+          for(const [prop,v] of Object.entries(s)){
+            if(['region','r','c'].includes(prop))continue;
+            if(entries.some(x=>x[prop]!==v))return prefix+'провери форматирането: '+({border:'рамка',bg:'фон',bold:'удебеляване',align:'подравняване'}[prop])+'.';
+          }
+        }
+        if((t.actions||[]).some(a=>!d.actions.includes(a)))return prefix+'използвай посочените команди на редактора, а не само промяна на текста.';
+      }
+      return '';
+    }
+    button(actions,'Възстанови задачата',()=>{if(locked||!confirm('Да възстановим ли началната таблица?'))return;docs=init();r=c=current=0;clipboard=null;update();});
+    button(actions,'Провери задачата',()=>{
+      if(locked)return;
+      const error=validate();feedback.textContent=error||'Вярно решение. Можеш да продължиш!';
+      if(error)return;
+      locked=true;
+      host.querySelectorAll('input,select,button').forEach(x=>x.disabled=true);
+      complete();
+    });
+    draw();
+  }
+
   function foundationMission(host,id,complete){
     const m=foundations[id], key=id+'/mission-v1';
     let done=Number(retrieve(key,0));if(!Number.isInteger(done)||done<0||done>6)done=0;
     host.replaceChildren();
-    el(host,'h2',m.name);el(host,'p',m.story);el(host,'p','6 етапа · работи внимателно и обяснявай решенията си.');
-    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);location.reload();}});
+    el(host,'h2',m.name);el(host,'p',m.story);el(host,'p','6 етапа · 25–35 минути · работи внимателно и обяснявай решенията си.');
+    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(id+'/doc-mission/'+i,null);save(id+'/foundation-lab/'+i,null);}location.reload();}});
     const journal=el(host,'div','','lab-actions'), progress=el(host,'progress');progress.max=6;progress.style.width='100%';progress.setAttribute('aria-label','Напредък');
     const stageHost=el(host,'div');
     function draw(){
       progress.value=done;journal.replaceChildren();stageHost.replaceChildren();
       m.stages.forEach(([title],i)=>{const chip=el(journal,'span',(i<done?'✓ ':i===done?'▶ ':'🔒 ')+(i+1)+'. '+title,'pill');});
       if(done===6){el(stageHost,'h3','🏆 Мисията е изпълнена!');el(stageHost,'p','Обясни на съученик две от решенията си.');complete();return;}
-      const [title,theory,questions]=m.stages[done];
+      const [title,theory,questions,spec]=m.stages[done];
       el(stageHost,'h3','Етап '+(done+1)+': '+title);el(stageHost,'p',theory);
-      const hint=el(stageHost,'details');el(hint,'summary','💡 Подсказка');el(hint,'p',theory);
-      const tasks=el(stageHost,'section');check(tasks,questions,()=>{
+      const hint=el(stageHost,'details');el(hint,'summary','💡 Подсказка');el(hint,'p',spec?.hint||theory);
+      const tasks=el(stageHost,'section');const advance=()=>{
         tasks.querySelectorAll('select,button').forEach(x=>x.disabled=true);
         const next=button(stageHost,'Продължи →',()=>{done++;save(key,done);draw();stageHost.scrollIntoView({block:'start'});});next.focus();
-      });
+      };
+      const practice=foundationLabs[id+'/'+done];
+      if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
     }
     draw();
   }
