@@ -47,8 +47,15 @@
     17:['65.xlsx','66.xlsx','67.xlsx'],18:['68.xlsx','69.xlsx'],
     19:['70.xlsx','71.xlsx'],20:['71.xlsx','72.docx','53.docx']
   };
+  // Подбрани по действителното съдържание на програмите, а не по старите ID.
+  const pythonBookFiles={
+    22:['75.py','92.py'],23:['73.py','84.py'],24:['77.py','79.py','84.py'],
+    25:['73.py','79.py'],26:['75.py','82.py'],27:['90.py','91.txt','94.docx'],
+    28:['75.py','92.py','84.py']
+  };
   function bookFiles(number,entry) {
     if(sheetBookFiles[number])return datasets.filter(x=>sheetBookFiles[number].includes(x.file));
+    if(pythonBookFiles[number])return datasets.filter(x=>pythonBookFiles[number].includes(x.file));
     if(number===3||number===4)return datasets.filter(x=>x.folder==='42'||['107.jpg','108.jpg'].includes(x.file));
     if(number===10)return datasets.filter(x=>['9','10','11'].includes(x.folder)&&x.file.endsWith('.docx'));
     if(number===41)return datasets.filter(x=>x.folder==='43'||(x.folder==='41'&&!['107.jpg','108.jpg'].includes(x.file)));

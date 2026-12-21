@@ -596,7 +596,7 @@
     host.append(feedback);
   }
 
-  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions);
+  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions,grade7PythonMissions);
   const missionKey=id=>id+'/mission-v'+(foundations[id]?.version||1);
   const missionStorageKey=(id,kind,stage)=>id+'/'+kind+((foundations[id]?.version||1)>1?'-v'+foundations[id].version:'')+'/'+stage;
   foundationLabs['104/1']={kind:'settings'};
@@ -1028,12 +1028,118 @@
     draw();
   }
 
+  // Оригиналните Python задачи имат отделни прогноза, свободно изпълнение и
+  // проверка на един и същ ученически код с няколко независими набора от входове.
+  function pythonMissionLab(host,id,stage,spec,complete){
+    const key=missionStorageKey(id,'python-lab',stage),predict=spec.kind==='predict';
+    const sample=spec.sample;
+    const saved=retrieve(key,{});
+    let locked=false,active=null;
+    const chapter=el(host,'p',spec.task);
+    el(host,'p',predict?'Първо прочети кода и запиши своята прогноза.':'Можеш да изпълняваш кода колкото пъти е нужно. За да продължиш, решението трябва да премине всички автоматични тестове.','game-help');
+    const code=field(host,'Код на Python',predict?spec.code:saved.code??spec.code,true);
+    code.classList.add('g7-code');code.spellcheck=false;code.readOnly=predict;code.setAttribute('aria-label','Код на Python');
+    code.rows=Math.max(7,Math.min(14,spec.code.split('\n').length+2));
+    const input=field(host,'Входни данни (по една стойност на ред)',predict?sample.input:saved.input??sample.input,true);
+    input.setAttribute('aria-label','Входни данни (по една стойност на ред)');input.rows=Math.max(2,sample.input.split('\n').length);input.readOnly=predict;
+    el(input.parentElement,'small',sample.input===''?'За този пример не се въвеждат данни.':'За всяко input() използвай нов ред. Реалните числа се записват с точка.');
+    let prediction=null;
+    if(predict){
+      prediction=field(host,'Моята прогноза (точен изход, по един ред)',saved.prediction??'',true);
+      prediction.rows=Math.max(3,sample.output.split('\n').length);prediction.setAttribute('aria-label','Моята прогноза (точен изход, по един ред)');
+    }else{
+      const example=el(host,'details');el(example,'summary','Примерен вход и очакван изход');
+      el(example,'strong','Вход');el(example,'pre',sample.input||'(без вход)','g7-output');
+      el(example,'strong','Изход');el(example,'pre',sample.output,'g7-output');
+    }
+    function persist(){save(key,{code:code.value,input:input.value,prediction:prediction?.value??''});}
+    for(const f of [code,input,prediction].filter(Boolean))f.oninput=persist;
+    const actions=el(host,'div','','lab-actions');
+    const feedback=el(host,'p');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');feedback.className='g7-lab-status';
+    const output=el(host,'pre','','g7-output');output.setAttribute('aria-label','Изход от програмата');
+    const testReport=el(host,'section','','g7-python-tests');
+    const normalize=s=>String(s??'').replace(/\r\n?/g,'\n').split('\n').map(x=>x.trimEnd()).join('\n').trimEnd();
+    const matches=(a,b)=>normalize(a)===normalize(b);
+    const stop=button(actions,'Спри изпълнението',()=>active?.('Изпълнението е спряно.'));
+    let run=null,verify=null,reset=null;stop.disabled=true;
+    function setBusy(busy){
+      stop.disabled=!busy;
+      for(const x of [run,verify,reset,code,input,prediction].filter(Boolean))x.disabled=busy||locked;
+      if(locked)stop.disabled=true;
+    }
+    function pass(message){
+      locked=true;setBusy(false);feedback.textContent=message;
+      complete();
+    }
+    function execute(inputs,onResults){
+      if(active||locked)return;
+      output.textContent='';testReport.replaceChildren();feedback.textContent='Зареждане на Python и изпълнение…';setBusy(true);
+      let worker;
+      try{worker=new Worker(new URL('grade7-python-worker.js?v=20261221-multi',document.baseURI));}
+      catch(e){setBusy(false);feedback.textContent='Python средата не се стартира. Опитай отново.';return;}
+      let finished=false;let watchdog;
+      const finish=(message,results)=>{
+        if(finished)return;finished=true;clearTimeout(watchdog);worker.terminate();active=null;
+        if(!host.isConnected)return;
+        setBusy(false);
+        if(message){feedback.textContent=message;return;}
+        onResults(results);
+      };
+      active=message=>finish(message);
+      watchdog=setTimeout(()=>finish('Изпълнението отне твърде много време. Провери кода си и връзката с интернет.'),30000);
+      worker.onerror=()=>finish('Python средата не се зареди. Провери интернет връзката и опитай отново.');
+      worker.onmessage=({data})=>{
+        if(!Array.isArray(data.results)||data.results.length!==inputs.length){finish('Неочакван резултат от Python. Опитай отново.');return;}
+        finish('',data.results);
+      };
+      worker.postMessage({code:code.value,inputs});
+    }
+    if(predict){
+      verify=button(actions,'Провери прогнозата',()=>{
+        if(!prediction.value.trim()){feedback.textContent='Първо запиши своята прогноза.';prediction.focus();return;}
+        execute([sample.input],results=>{
+          const result=results[0];output.textContent=result.output||'(няма изход)';
+          if(result.error||!matches(result.output,sample.output)){feedback.textContent='Учебният пример не се изпълни правилно. Опитай отново.';if(result.error)output.textContent+='\n'+result.error;return;}
+          if(matches(prediction.value,result.output))pass('Вярна прогноза! Кодът изведе точно предвидения резултат.');
+          else feedback.textContent='Прогнозата се различава. Проследи редовете, сравни с изхода и поправи прогнозата си.';
+        });
+      });
+      reset=button(actions,'Изчисти прогнозата',()=>{prediction.value='';persist();feedback.textContent='';output.textContent='';});
+    }else{
+      run=button(actions,'Изпълни примера',()=>execute([input.value],results=>{
+        const res=results[0];output.textContent=(res.output||'(няма изход)')+(res.error?'\n'+res.error:'');
+        feedback.textContent=res.error?'Има грешка в кода. Прочети съобщението, поправи и опитай отново.':'Изпълнението приключи. Сравни резултата с условието. За напредък натисни „Провери с различни входове“.';
+      }));
+      verify=button(actions,'Провери с различни входове',()=>{
+        if(!code.value.trim()){feedback.textContent='Напиши програма, преди да я провериш.';code.focus();return;}
+        execute(spec.tests.map(x=>x.input),results=>{
+          let ok=0;
+          el(testReport,'h4','Автоматични тестове');
+          const list=el(testReport,'ol');
+          results.forEach((res,i)=>{
+            const t=spec.tests[i];const correct=!res.error&&matches(res.output,t.output);if(correct)ok++;
+            const li=el(list,'li');el(li,'strong',(correct?'✓ Вярно':'✗ Опитай отново')+' · тест '+(i+1));
+            const details=el(li,'details');el(details,'summary','Вход и резултат');details.open=!correct;
+            el(details,'p','Вход');el(details,'pre',t.input||'(без вход)','g7-output');
+            el(details,'p','Очакван изход');el(details,'pre',t.output,'g7-output');
+            el(details,'p','Твоят изход');el(details,'pre',(res.output||'(няма изход)')+(res.error?'\n'+res.error:''),'g7-output');
+          });
+          output.textContent=results[0].output||'(няма изход)';
+          if(ok===results.length)pass('Всички '+ok+' от '+results.length+' теста са верни. Можеш да продължиш!');
+          else feedback.textContent='Верни тестове: '+ok+' от '+results.length+'. Прегледай входа и очаквания изход на грешния тест. Поправи кода и опитай отново.';
+        });
+      });
+      reset=button(actions,'Възстанови началния код',()=>{code.value=spec.code;input.value=sample.input;persist();feedback.textContent='Началният код е възстановен.';output.textContent='';testReport.replaceChildren();});
+    }
+    setBusy(false);
+  }
+
   function foundationMission(host,id,complete){
     const m=foundations[id], key=missionKey(id);
     let done=Number(retrieve(key,0));if(!Number.isInteger(done)||done<0||done>6)done=0;
     host.replaceChildren();
     el(host,'h2',m.name);el(host,'p',m.story);el(host,'p','6 етапа · 25–35 минути · работи внимателно и обяснявай решенията си.');
-    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(missionStorageKey(id,'doc-mission',i),null);save(missionStorageKey(id,'sheet-mission',i),null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
+    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(missionStorageKey(id,'doc-mission',i),null);save(missionStorageKey(id,'sheet-mission',i),null);save(missionStorageKey(id,'python-lab',i),null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
     const journal=el(host,'div','','lab-actions'), progress=el(host,'progress');progress.max=6;progress.style.width='100%';progress.setAttribute('aria-label','Напредък');
     const stageHost=el(host,'div');
     function draw(){
@@ -1048,7 +1154,7 @@
         const next=button(stageHost,'Продължи →',()=>{done++;save(key,done);draw();stageHost.scrollIntoView({block:'start'});});next.focus();
       };
       const practice=foundationLabs[id+'/'+done];
-      if(spec?.python)runPython(tasks,id+'/mission-python/'+done,[0,title,'python',theory,spec.task,spec.expected,'',{code:spec.code,input:spec.input}],advance,[spec.hint]);else if(spec?.sheet)sheetMissionLab(tasks,id,done,spec,advance);else if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
+      if(spec?.pythonLab)pythonMissionLab(tasks,id,done,spec,advance);else if(spec?.python)runPython(tasks,id+'/mission-python/'+done,[0,title,'python',theory,spec.task,spec.expected,'',{code:spec.code,input:spec.input}],advance,[spec.hint]);else if(spec?.sheet)sheetMissionLab(tasks,id,done,spec,advance);else if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
     }
     draw();
   }
