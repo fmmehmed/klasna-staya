@@ -75,7 +75,7 @@
     if(sheetBookFiles[number])return datasets.filter(x=>sheetBookFiles[number].includes(x.file));
     if(pythonBookFiles[number])return datasets.filter(x=>pythonBookFiles[number].includes(x.file));
     if(number===3||number===4)return datasets.filter(x=>x.folder==='42'||['107.jpg','108.jpg'].includes(x.file));
-    if(number===10)return datasets.filter(x=>['9','10','11'].includes(x.folder)&&x.file.endsWith('.docx'));
+    if(number===10)return datasets.filter(x=>['25.docx','26.docx','27.docx','53.docx'].includes(x.file));
     if(number===41)return datasets.filter(x=>x.folder==='43'||(x.folder==='41'&&!['107.jpg','108.jpg'].includes(x.file)));
     return entry[4]<100?datasets.filter(x=>x.lessons.includes(entry[4])):[];
   }

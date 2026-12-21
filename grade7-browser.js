@@ -596,7 +596,7 @@
     host.append(feedback);
   }
 
-  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions,grade7PythonMissions,grade7LoopMissions,grade7ProjectMissions,grade7VideoMissions,grade7PresentationMissions,grade7InternetMissions);
+  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions,grade7PythonMissions,grade7LoopMissions,grade7ProjectMissions,grade7VideoMissions,grade7PresentationMissions,grade7InternetMissions,grade7CoreMissions);
   const missionKey=id=>id+'/mission-v'+(foundations[id]?.version||1);
   const missionStorageKey=(id,kind,stage)=>id+'/'+kind+((foundations[id]?.version||1)>1?'-v'+foundations[id].version:'')+'/'+stage;
   foundationLabs['104/1']={kind:'settings'};
@@ -1612,12 +1612,38 @@
     button(actions,'Провери задачата',()=>{if(locked)return;const bad=validate();if(bad){feedback.textContent=bad;return;}locked=true;persist();feedback.textContent='Готово! Решението е проверено.';panel.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);complete();});
   }
 
+  // Antivirus training panel. It is a closed simulation and never accesses files or settings.
+  function securityMissionLab(host,id,stage,spec,complete){
+    const key=missionStorageKey(id,'security-lab',stage),state=retrieve(key,{}),expected=spec.expected||{};
+    let locked=false,validate=()=>null;const panel=el(host,'section','','g7-security-panel'),body=el(panel,'div'),actions=el(panel,'div','','lab-actions'),feedback=el(panel,'p','','g7-lab-status');feedback.setAttribute('role','status');
+    el(panel,'p',spec.task,'g7-project-task');const persist=()=>save(key,state);
+    function select(label,values,name){const row=el(body,'label',label,'g7-field'),s=el(row,'select');s.setAttribute('aria-label',label);s.append(new Option('— Избери —',''));values.forEach(([v,t])=>s.append(new Option(t,v)));s.value=state[name]||'';s.onchange=()=>{state[name]=s.value;persist();preview()};return s;}
+    function toggle(label,name){if(state[name]===undefined)state[name]=false;const row=el(body,'label','','g7-check-row'),c=el(row,'input');c.type='checkbox';c.checked=state[name];c.setAttribute('aria-label',label);row.append(document.createTextNode(' '+label));c.onchange=()=>{state[name]=c.checked;persist();preview()};return c;}
+    const output=el(body,'article','','g7-security-screen');
+    function preview(){output.replaceChildren();if(spec.kind==='settings'){el(output,'h4','Състояние на защитата');el(output,'p',(state.realtime==='on'?'🛡️ Активна':'⚠️ Неактивна')+' · обновяване: '+(state.update==='auto'?'автоматично':'не е настроено'));el(output,'p','Изтегляния: '+(state.downloads==='on'?'проверяват се':'не се проверяват')+' · план: '+(state.schedule==='weekly'?'всяка седмица':'не е зададен'));}else if(spec.kind==='recovery'){el(output,'h4','Възстановяване');el(output,'p','Копие: '+({weekly:'седмично проверено',quarantine:'файл от карантина',unknown:'неизвестен архив'}[state.backup]||'не е избрано'));el(output,'p','Източник: '+({clean:'чисто резервно копие',isolated:'карантина'}[state.source]||'не е избран'));}else if(spec.kind==='report'){el(output,'h4','Доклад на дежурния');el(output,'p','Сигнал: '+({detected:'открита заплаха',unknown:'непроверен файл'}[state.signal]||'—'));el(output,'p','Файл: '+(state.file||'—'));el(output,'p','Действие: '+({quarantine:'карантина и уведомяване',open:'отваряне'}[state.action]||'—'));el(output,'p','Резултат: '+({restored:'чистият документ е възстановен и проверен',deleted:'всички файлове са изтрити'}[state.result]||'—'));}}
+    if(spec.kind==='settings'){
+      select('Защита в реално време',[['off','Изключена'],['on','Включена']],'realtime');select('Обновяване на определенията',[['manual','Ръчно/никога'],['auto','Автоматично']],'update');select('Проверка на изтеглени файлове',[['off','Изключена'],['on','Включена']],'downloads');select('Планирана проверка',[['never','Няма'],['weekly','Веднъж седмично']],'schedule');
+      validate=()=>Object.entries(expected).every(([k,v])=>state[k]===v)?null:'Провери четирите настройки за активна и актуална защита.';
+    }else if(spec.kind==='scan'){
+      const results=el(body,'div');function draw(){results.replaceChildren();if(!state.scanned)return;const t=el(results,'table','','g7-table bordered'),h=el(t,'tr');['Учебен файл','Съобщение'].forEach(v=>el(h,'th',v));[['урок.txt','Няма открита заплаха'],['непозната-игра.exe','Открита заплаха'],['архив.zip','Не е проверен']].forEach(row=>{const tr=el(t,'tr');row.forEach(v=>el(tr,'td',v))})}button(body,'Сканирай учебните файлове',()=>{state.scanned=true;persist();draw()});draw();
+      select('Действие за урок.txt',[['isolate','Карантина'],['keep','Остави след проверката']],'clean');select('Действие за непозната-игра.exe',[['open','Отвори'],['isolate','Карантина и уведомяване']],'danger');select('Действие за архив.zip',[['open','Отвори без проверка'],['scan','Допълнителна проверка']],'unknown');
+      validate=()=>!state.scanned?'Първо пусни учебното сканиране.':Object.entries(expected).every(([k,v])=>state[k]===v)?null:'Съобрази всяко действие с точното съобщение.';
+    }else if(spec.kind==='recovery'){
+      select('Кое копие използваш?',[['quarantine','Файл от карантина'],['unknown','Непознат архив'],['weekly','Проверено седмично копие']],'backup');select('Източник за възстановяване',[['isolated','Карантината'],['clean','Чистото резервно копие']],'source');toggle('Документът се отваря','open');toggle('Съдържанието е сверено','content');toggle('Антивирусната защита остава включена','protection');
+      validate=()=>state.backup===expected.backup&&state.source===expected.source&&state.open&&state.content&&state.protection?null:'Използвай чистото копие и изпълни трите проверки.';
+    }else if(spec.kind==='report'){
+      select('Наблюдаван сигнал',[['unknown','Непроверен файл'],['detected','Открита заплаха']],'signal');const f=field(body,'Име на учебния файл',state.file||'');f.setAttribute('aria-label','Име на учебния файл');f.oninput=()=>{state.file=f.value.trim();persist();preview()};select('Предприето действие',[['open','Отваряне за проба'],['quarantine','Карантина и уведомяване на учителя']],'action');select('Проверен резултат',[['deleted','Изтрити са всички файлове'],['restored','Възстановен и проверен чист документ']],'result');
+      validate=()=>state.signal===expected.signal&&state.file===expected.file&&state.action===expected.action&&state.result===expected.result?null:'Докладът трябва да е точен, без предположения и без рисково действие.';
+    }
+    preview();button(actions,'Провери симулацията',()=>{if(locked)return;const bad=validate();if(bad){feedback.textContent=bad;return;}locked=true;persist();feedback.textContent='Готово! Безопасното действие е проверено.';panel.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);complete()});
+  }
+
   function foundationMission(host,id,complete){
     const m=foundations[id], key=missionKey(id);
     let done=Number(retrieve(key,0));if(!Number.isInteger(done)||done<0||done>6)done=0;
     host.replaceChildren();
     el(host,'h2',m.name);el(host,'p',m.story);el(host,'p','6 етапа · 25–35 минути · работи внимателно и обяснявай решенията си.');
-    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(missionStorageKey(id,'doc-mission',i),null);save(missionStorageKey(id,'sheet-mission',i),null);save(missionStorageKey(id,'python-lab',i),null);save(missionStorageKey(id,'project-lab',i),null);save(missionStorageKey(id,'project-output',i),null);save(missionStorageKey(id,'video-lab',i),null);save(missionStorageKey(id,'presentation-lab',i),null);save(missionStorageKey(id,'internet-lab',i),null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
+    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(missionStorageKey(id,'doc-mission',i),null);save(missionStorageKey(id,'sheet-mission',i),null);save(missionStorageKey(id,'python-lab',i),null);save(missionStorageKey(id,'project-lab',i),null);save(missionStorageKey(id,'project-output',i),null);save(missionStorageKey(id,'video-lab',i),null);save(missionStorageKey(id,'presentation-lab',i),null);save(missionStorageKey(id,'internet-lab',i),null);save(missionStorageKey(id,'security-lab',i),null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
     const journal=el(host,'div','','lab-actions'), progress=el(host,'progress');progress.max=6;progress.style.width='100%';progress.setAttribute('aria-label','Напредък');
     const stageHost=el(host,'div');
     function draw(){
@@ -1632,7 +1658,7 @@
         const next=button(stageHost,'Продължи →',()=>{done++;save(key,done);draw();stageHost.scrollIntoView({block:'start'});});next.focus();
       };
       const practice=foundationLabs[id+'/'+done];
-      if(spec?.internetLab)internetMissionLab(tasks,id,done,spec,advance);else if(spec?.presentationLab)presentationMissionLab(tasks,id,done,spec,advance);else if(spec?.videoLab)videoMissionLab(tasks,id,done,spec,advance);else if(spec?.projectLab)projectMissionLab(tasks,id,done,spec,advance);else if(spec?.pythonLab)pythonMissionLab(tasks,id,done,spec,advance);else if(spec?.python)runPython(tasks,id+'/mission-python/'+done,[0,title,'python',theory,spec.task,spec.expected,'',{code:spec.code,input:spec.input}],advance,[spec.hint]);else if(spec?.sheet)sheetMissionLab(tasks,id,done,spec,advance);else if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
+      if(spec?.securityLab)securityMissionLab(tasks,id,done,spec,advance);else if(spec?.internetLab)internetMissionLab(tasks,id,done,spec,advance);else if(spec?.presentationLab)presentationMissionLab(tasks,id,done,spec,advance);else if(spec?.videoLab)videoMissionLab(tasks,id,done,spec,advance);else if(spec?.projectLab)projectMissionLab(tasks,id,done,spec,advance);else if(spec?.pythonLab)pythonMissionLab(tasks,id,done,spec,advance);else if(spec?.python)runPython(tasks,id+'/mission-python/'+done,[0,title,'python',theory,spec.task,spec.expected,'',{code:spec.code,input:spec.input}],advance,[spec.hint]);else if(spec?.sheet)sheetMissionLab(tasks,id,done,spec,advance);else if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
     }
     draw();
   }
