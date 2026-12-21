@@ -56,7 +56,9 @@
     32:['81.py','74.py'],33:['85.py','89.py','81.py'],34:['75.py','85.py','93.py']
   };
   const projectBookFiles={35:["95.pptx"],36:[],37:["95.pptx","96.xlsx","97.xlsx"],38:["96.xlsx","97.xlsx"],39:["98.py"],40:["95.pptx","98.py"]};
+  const videoBookFiles={41:["99.jpg","100.jpg","101.jpg","102.jpg","103.jpg","104.jpg","105.jpg","106.mp3","113.mp4"],42:["113.mp4","114.jpg","115.jpg","116.jpg","117.jpg","118.jpg","119.jpg","120.jpg","121.jpg","122.jpg","123.jpg","124.docx","125.mp3"],43:["113.mp4"],44:["99.jpg","100.jpg","101.jpg","114.jpg","118.jpg","121.jpg","123.jpg","124.docx","125.mp3"]};
   function bookFiles(number,entry) {
+    if(Object.hasOwn(videoBookFiles,number))return datasets.filter(x=>videoBookFiles[number].includes(x.file));
     if(Object.hasOwn(projectBookFiles,number))return datasets.filter(x=>projectBookFiles[number].includes(x.file));
     if(sheetBookFiles[number])return datasets.filter(x=>sheetBookFiles[number].includes(x.file));
     if(pythonBookFiles[number])return datasets.filter(x=>pythonBookFiles[number].includes(x.file));

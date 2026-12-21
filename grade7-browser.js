@@ -596,7 +596,7 @@
     host.append(feedback);
   }
 
-  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions,grade7PythonMissions,grade7LoopMissions,grade7ProjectMissions);
+  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions,grade7PythonMissions,grade7LoopMissions,grade7ProjectMissions,grade7VideoMissions);
   const missionKey=id=>id+'/mission-v'+(foundations[id]?.version||1);
   const missionStorageKey=(id,kind,stage)=>id+'/'+kind+((foundations[id]?.version||1)>1?'-v'+foundations[id].version:'')+'/'+stage;
   foundationLabs['104/1']={kind:'settings'};
@@ -1314,12 +1314,232 @@
     button(actions,'Провери артефакта',()=>{if(locked)return;const bad=validate();if(bad)fail(bad);else pass();});
   }
 
+  // Оригинално учебно видео студио: действителен canvas монтаж, времева линия,
+  // синтезиран звук, профил за компресия и локален MediaRecorder експорт.
+  function videoMissionLab(host,id,stage,spec,complete){
+    const key=missionStorageKey(id,'video-lab',stage),state=retrieve(key,{});
+    const from=spec.from===undefined?null:retrieve(missionStorageKey(id,'video-lab',spec.from),null);
+    const clone=x=>JSON.parse(JSON.stringify(x));
+    if(!state.model&&(spec.seed||from?.model))state.model=clone(spec.seed||from.model);
+    const model=state.model;
+    const persist=()=>save(key,state);let locked=false,busy=false;
+    const panel=el(host,'section','','g7-video-panel');el(panel,'p',spec.task,'g7-project-task');
+    const body=el(panel,'div'),actions=el(panel,'div','','lab-actions'),feedback=el(panel,'p','','g7-lab-status');feedback.setAttribute('role','status');
+    const fail=msg=>{feedback.textContent=msg;};
+    const lock=()=>{locked=true;persist();feedback.textContent='Готово! Клипът или профилът отговаря на заданието.';panel.querySelectorAll('button,input,select,textarea').forEach(x=>x.disabled=true);complete();};
+    const library=spec.library||[],names=new Map(library),assets=new Map();
+    const length=c=>Number(c.end)-Number(c.start);
+    const duration=()=>model?.clips.reduce((n,c)=>n+Math.max(0,length(c)),0)||0;
+    const root='materials/7/textbook/';
+    for(const [file] of library)if(file!=='motion'){
+      const im=new Image();im.src=root+file;assets.set(file,im);im.onload=()=>{if(host.isConnected&&!busy&&drawPreview)drawPreview();};
+    }
+    const namesOr=asset=>names.get(asset)||asset;
+    let drawPreview=null;
+    const matching=(actual,target)=>Object.keys(target||{}).every(k=>actual?.[k]===target[k]);
+    function modelError(target){
+      if(!model||!model.clips.length)return 'Добави клипове във времевата линия.';
+      const invalid=model.clips.findIndex(c=>!Number.isInteger(c.start)||!Number.isInteger(c.end)||c.start<0||c.end>8||c.end<=c.start);
+      if(invalid>=0)return 'Клип '+(invalid+1)+': началото трябва да е преди края (0–8 s).';
+      if(target?.clips){
+        if(target.clips.length!==model.clips.length)return 'Провери броя и реда на клиповете.';
+        for(let i=0;i<target.clips.length;i++)if(!matching(model.clips[i],target.clips[i]))return 'Провери настройките на клип '+(i+1)+' („'+namesOr(model.clips[i].asset)+'“).';
+      }
+      if(target?.audio&&!matching(model.audio,target.audio))return 'Провери звуковата пътека, сила и плавно начало/край.';
+      return null;
+    }
+    function select(parent,label,options,value,change){
+      const row=el(parent,'label',label,'g7-field'),s=el(row,'select');s.setAttribute('aria-label',label);
+      for(const [v,t] of options)s.append(new Option(t,v));s.value=value;s.onchange=()=>change(s.value);return s;
+    }
+    function number(parent,label,value,min,max,change){
+      const f=field(parent,label,String(value));f.type='number';f.min=min;f.max=max;f.step='1';f.setAttribute('aria-label',label);
+      f.oninput=()=>change(f.value===''?NaN:Number(f.value));return f;
+    }
+    function canvas(parent,w=640,h=360){
+      const c=el(parent,'canvas');c.width=w;c.height=h;c.className='g7-preview-canvas';c.setAttribute('aria-label','Видео преглед');c.setAttribute('role','img');return c;
+    }
+    function paint(c,second,forceIndex=null){
+      const ctx=c.getContext('2d'),w=c.width,h=c.height;
+      ctx.filter='none';ctx.globalAlpha=1;ctx.fillStyle='#141e31';ctx.fillRect(0,0,w,h);
+      if(!model?.clips.length){ctx.fillStyle='#d5dfef';ctx.font=(w/30)+'px sans-serif';ctx.textAlign='center';ctx.fillText('Добави клип във времевата линия',w/2,h/2);ctx.textAlign='start';return;}
+      let cursor=0,i=0;
+      if(forceIndex!==null){i=forceIndex;cursor=model.clips.slice(0,i).reduce((a,c)=>a+Math.max(0,length(c)),0);}
+      else{for(i=0;i<model.clips.length-1;i++){const d=Math.max(0,length(model.clips[i]));if(second<cursor+d)break;cursor+=d;}}
+      const cl=model.clips[i],local=Math.max(0,second-cursor),t=cl.start+local;
+      ctx.save();
+      if(cl.effect==='bright')ctx.filter='brightness(1.3)';
+      if(cl.effect==='gray')ctx.filter='grayscale(1)';
+      if(cl.transition==='fade')ctx.globalAlpha=Math.min(1,local/.45);
+      const im=assets.get(cl.asset);
+      if(cl.asset==='motion'){
+        ctx.fillStyle='#d8edf8';ctx.fillRect(0,0,w,h);
+        ctx.fillStyle='#577c90';ctx.beginPath();ctx.moveTo(0,h*.72);ctx.lineTo(w*.22,h*.19);ctx.lineTo(w*.43,h*.62);ctx.lineTo(w*.68,h*.1);ctx.lineTo(w,h*.72);ctx.closePath();ctx.fill();
+        ctx.fillStyle='#e2f0f3';ctx.beginPath();ctx.moveTo(w*.16,h*.35);ctx.lineTo(w*.22,h*.19);ctx.lineTo(w*.31,h*.40);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(w*.58,h*.29);ctx.lineTo(w*.68,h*.1);ctx.lineTo(w*.78,h*.29);ctx.closePath();ctx.fill();
+        ctx.fillStyle='#8ebb86';ctx.fillRect(0,h*.72,w,h*.28);ctx.strokeStyle='#c98540';ctx.lineWidth=w*.008;ctx.beginPath();ctx.moveTo(w*.1,h*.83);ctx.lineTo(w*.9,h*.83);ctx.stroke();
+        const x=w*(.12+.76*((t%4)/4));ctx.fillStyle='#b23f2a';ctx.beginPath();ctx.arc(x,h*.83,w*.023,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='#18354a';ctx.font='bold '+(w*.031)+'px sans-serif';ctx.fillText('Учебна карта · маршрут',w*.04,h*.12);
+      }else if(im?.complete&&im.naturalWidth){
+        const scale=Math.min(w/im.naturalWidth,h/im.naturalHeight),iw=im.naturalWidth*scale,ih=im.naturalHeight*scale;ctx.drawImage(im,(w-iw)/2,(h-ih)/2,iw,ih);
+      }else{ctx.fillStyle='#9fb0c3';ctx.font=(w/30)+'px sans-serif';ctx.fillText('Зареждане на '+namesOr(cl.asset),w*.05,h*.5);}
+      ctx.restore();
+      if(cl.caption){ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect(0,h*.79,w,h*.21);ctx.fillStyle='#fff';ctx.font='bold '+(w*.045)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(cl.caption,w/2,h*.895,w*.93);ctx.textAlign='start';ctx.textBaseline='alphabetic';}
+    }
+    async function prepareAssets(){
+      const required=[...new Set(model.clips.map(c=>c.asset))].filter(a=>a!=='motion');
+      await Promise.all(required.map(async a=>{const im=assets.get(a);if(!im)throw Error('Липсва ресурс '+a);await im.decode();}));
+    }
+    // Оригинални сигнали в аудио пътека, същите при преглед и експорт.
+    function scheduleSound(ac,dest){
+      if(!model.audio||model.audio.track==='none'||model.audio.volume===0)return;
+      const total=duration(),start=ac.currentTime+.035,gain=ac.createGain();gain.connect(dest);
+      const v=model.audio.volume/100*.13;
+      gain.gain.setValueAtTime(model.audio.fade?0:v,start);
+      if(model.audio.fade){gain.gain.linearRampToValueAtTime(v,start+.25);gain.gain.setValueAtTime(v,start+Math.max(.26,total-.35));gain.gain.linearRampToValueAtTime(0,start+total);}
+      const tone=(at,frequency,len)=>{const o=ac.createOscillator(),env=ac.createGain();o.type='sine';o.frequency.value=frequency;o.connect(env);env.connect(gain);env.gain.setValueAtTime(0,start+at);env.gain.linearRampToValueAtTime(.8,start+at+.03);env.gain.linearRampToValueAtTime(0,start+at+len);o.start(start+at);o.stop(start+at+len+.01);};
+      if(model.audio.track==='signal'){let cursor=0;model.clips.forEach((c,i)=>{tone(cursor,480+i*100,.22);cursor+=length(c);});}
+      else{const notes=[261.63,329.63,392,293.66];for(let t=0,j=0;t<total-.1;t+=.7,j++)tone(t,notes[j%notes.length],Math.min(.6,total-t));}
+    }
+    let validate=()=>null;
+    if(spec.kind==='edit'){
+      if(!model){fail('Липсва предходен монтаж. Започни мисията отначало.');return;}
+      let current=0,playing=false,played=false,ac=null,raf=0,epoch=0;
+      const totalText=el(body,'p','','g7-video-time'),screen=canvas(body);
+      const controls=el(body,'div','','lab-actions');
+      const seek=el(controls,'input');seek.type='range';seek.min=0;seek.step='.1';seek.value=0;seek.setAttribute('aria-label','Позиция във видеото');
+      const time=el(controls,'span','0.0 s','game-help');
+      const play=button(controls,'Пусни целия клип',async()=>{
+        if(playing||locked)return;const bad=modelError();if(bad){fail(bad);return;}
+        playing=true;busy=true;played=false;play.disabled=true;feedback.textContent='Зареждане на медията…';
+        try{await prepareAssets();if(!host.isConnected)return;
+          if(model.audio.track!=='none'){const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw Error('Аудио не се поддържа');ac=new Audio();await ac.resume();scheduleSound(ac,ac.destination);}
+          const token=++epoch,start=performance.now();feedback.textContent='Прожекция…';
+          const step=now=>{if(token!==epoch||!host.isConnected){finish(false);return;}const t=Math.min(duration(),(now-start)/1000);paint(screen,t);seek.value=t;time.textContent=t.toFixed(1)+' s';if(t>=duration()){played=true;finish(true);}else raf=requestAnimationFrame(step);};raf=requestAnimationFrame(step);
+        }catch(e){finish(false);fail('Неуспешен преглед: '+e.message);}
+      });
+      const stop=button(controls,'Спри',()=>finish(false));stop.disabled=true;
+      function finish(ok){if(!playing)return;playing=false;busy=false;++epoch;cancelAnimationFrame(raf);ac?.close().catch(()=>{});ac=null;play.disabled=locked;stop.disabled=true;if(host.isConnected)feedback.textContent=ok?'Прегледът завърши. Провери резултата.':'Прегледът е спрян.';}
+      seek.oninput=()=>{if(playing)finish(false);paint(screen,+seek.value);time.textContent=(+seek.value).toFixed(1)+' s';};
+      const editor=el(body,'div','','g7-video-editor');
+      const ops=spec.ops||[];
+      const timeline=el(editor,'div','','g7-timeline'),properties=el(editor,'section','','g7-video-properties');
+      el(editor,'p','Звукова пътека','game-help');const trackDisplay=el(editor,'div','','g7-audio-track');
+      const changed=()=>{if(playing)finish(false);played=false;persist();feedback.textContent='';};
+      const nameMap={none:'Без звук',soft:'Меки тонове',signal:'Сигнали при кадър'};
+      function paintTimeline(){
+        totalText.textContent='Времева линия · '+model.clips.length+' клипа · '+duration()+' s';seek.max=Math.max(duration(),0.1);seek.value=0;
+        timeline.replaceChildren();
+        model.clips.forEach((c,i)=>{
+          const card=el(timeline,'button');card.type='button';card.className='g7-timeline-clip';card.dataset.videoClip=i;card.setAttribute('aria-label','Клип '+(i+1)+' '+namesOr(c.asset));card.setAttribute('aria-pressed',String(i===current));card.style.flexGrow=String(Math.max(1,length(c)));
+          if(c.asset==='motion')el(card,'span','▶','g7-clip-motion');else{const im=el(card,'img');im.src=root+c.asset;im.alt='';}
+          el(card,'strong',String(i+1)+'. '+namesOr(c.asset));el(card,'small',c.start+'–'+c.end+' s · '+Math.max(0,length(c))+' s');
+          card.onclick=()=>{if(playing)finish(false);current=i;redraw();};
+        });
+        if(!model.clips.length)el(timeline,'p','Времевата линия е празна. Добави кадър.');
+        trackDisplay.textContent=nameMap[model.audio?.track]+' · '+(model.audio?.volume??0)+'%'+(model.audio?.fade?' · плавно начало/край':'');
+        properties.replaceChildren();if(!model.clips.length)return;
+        current=Math.min(current,model.clips.length-1);const c=model.clips[current];el(properties,'h4','Клип '+(current+1)+' · '+namesOr(c.asset));
+        const row=el(properties,'div','','lab-actions');
+        if(ops.includes('order')){
+          const left=button(row,'← Премести наляво',()=>{[model.clips[current-1],model.clips[current]]=[model.clips[current],model.clips[current-1]];current--;changed();redraw();});left.disabled=current===0;
+          const right=button(row,'Премести надясно →',()=>{[model.clips[current+1],model.clips[current]]=[model.clips[current],model.clips[current+1]];current++;changed();redraw();});right.disabled=current===model.clips.length-1;
+        }
+        if(ops.includes('remove'))button(row,'Премахни избрания клип',()=>{model.clips.splice(current,1);current=Math.max(0,Math.min(current,model.clips.length-1));changed();redraw();});
+        if(ops.includes('trim')){
+          number(properties,'Начало (s)',c.start,0,7,v=>{c.start=v;changed();refresh();});
+          number(properties,'Край (s)',c.end,1,8,v=>{c.end=v;changed();refresh();});
+        }
+        if(ops.includes('caption')){const f=field(properties,'Надпис',c.caption);f.setAttribute('aria-label','Надпис');f.maxLength=80;f.oninput=()=>{c.caption=f.value;changed();refresh();};}
+        if(ops.includes('effect'))select(properties,'Ефект',[['none','Нормален'],['bright','Изсветляване'],['gray','Черно-бял']],c.effect,v=>{c.effect=v;changed();refresh();});
+        if(ops.includes('transition'))select(properties,'Преход',[['cut','Без преход'],['fade','Плавно появяване']],c.transition,v=>{c.transition=v;changed();refresh();});
+      }
+      function refresh(){totalText.textContent='Времева линия · '+model.clips.length+' клипа · '+duration()+' s';seek.max=Math.max(duration()||0,0.1);const card=timeline.querySelector('[data-video-clip="'+current+'"] small');if(card){const c=model.clips[current];card.textContent=c.start+'–'+c.end+' s · '+Math.max(0,length(c))+' s';}drawPreview();}
+      function redraw(){paintTimeline();drawPreview();}
+      drawPreview=()=>{const t=model.clips.slice(0,current).reduce((a,c)=>a+Math.max(0,length(c)),0);paint(screen,t+.55,current);};
+      if(ops.includes('add')){
+        const lib=el(body,'section','','g7-video-library');el(lib,'h4','Медийна библиотека');const grid=el(lib,'div','','g7-video-timeline-library');
+        library.forEach(([a,label])=>{const card=el(grid,'article');if(a!=='motion'){const im=el(card,'img');im.src=root+a;im.alt=label;}else el(card,'span','▶ Анимация','g7-clip-motion');el(card,'p',label);const add=button(card,'Добави '+label,()=>{if(model.clips.length>=8){fail('До 8 клипа в учебния монтаж.');return;}model.clips.push({asset:a,start:0,end:3,caption:'',effect:'none',transition:'cut'});current=model.clips.length-1;changed();redraw();});add.dataset.addAsset=a;});
+      }
+      if(ops.includes('audio')){
+        const p=el(body,'section','','g7-video-properties');el(p,'h4','Аудио настройки');
+        select(p,'Звукова пътека',[['none','Без звук'],['soft','Меки тонове'],['signal','Сигнали при кадър']],model.audio.track,v=>{model.audio.track=v;changed();trackDisplay.textContent=nameMap[v]+' · '+model.audio.volume+'%'+(model.audio.fade?' · плавно начало/край':'');});
+        number(p,'Сила на звука (%)',model.audio.volume,0,100,v=>{model.audio.volume=v;changed();trackDisplay.textContent=nameMap[model.audio.track]+' · '+v+'%'+(model.audio.fade?' · плавно начало/край':'');});
+        const label=el(p,'label',' Плавно начало и край'),f=el(label,'input');f.type='checkbox';f.checked=model.audio.fade;f.setAttribute('aria-label','Плавно начало и край');f.onchange=()=>{model.audio.fade=f.checked;changed();trackDisplay.textContent=nameMap[model.audio.track]+' · '+model.audio.volume+'%'+(f.checked?' · плавно начало/край':'');};
+      }
+      let answer=null;if(spec.answer){answer=number(body,spec.answer.prompt,state.answer??'',0,120,v=>{state.answer=String(v);persist();});}
+      // Stop any audio if the page/step is left.
+      const watch=new MutationObserver(()=>{if(!host.isConnected){finish(false);watch.disconnect();}});watch.observe(document.body,{childList:true,subtree:true});
+      redraw();
+      // Stop button is available during a projection (including ongoing loading).
+      play.addEventListener('click',()=>{if(playing)stop.disabled=false;});
+      validate=()=>modelError(spec.target)||(!Number.isFinite(model.audio.volume)||model.audio.volume<0||model.audio.volume>100?'Силата на звука е от 0 до 100%.':null)||(spec.preview&&!played?'Пусни целия клип от начало до край.':null)||(spec.answer&&state.answer!==spec.answer.value?'Пресметни продължителността от времевата линия.':null);
+    }else if(spec.kind==='inspect'){
+      el(body,'h4','Технически паспорт · Triangle.mp4');
+      const v=el(body,'video');v.src=root+'113.mp4';v.controls=true;v.preload='metadata';v.style.maxWidth='100%';v.setAttribute('aria-label','Учебно видео Triangle.mp4');
+      el(body,'p','Данни от файла: MP4 · H.264 / AAC · 360×202 px · 29,1 s · 61 666 байта.','game-help');
+      state.form||={};
+      const values=[['Контейнер',[['','Избери'],['mp4','MP4'],['webm','WebM'],['jpg','JPG']],'mp4'],['Видео кодек',[['','Избери'],['aac','AAC'],['h264','H.264'],['vp8','VP8']],'h264'],['Аудио кодек',[['','Избери'],['aac','AAC'],['h264','H.264']],'aac']];
+      values.forEach(([label,opts])=>select(body,label,opts,state.form[label]||'',v=>{state.form[label]=v;persist();}));
+      number(body,'Ширина (px)',state.form.width??'',1,3840,v=>{state.form.width=v;persist();});number(body,'Височина (px)',state.form.height??'',1,2160,v=>{state.form.height=v;persist();});
+      validate=()=>values.every(([k,,a])=>state.form[k]===a)&&state.form.width===360&&state.form.height===202?null:'Свери контейнера, кодеците и резолюцията с паспорта.';
+    }else if(spec.kind==='profile'||spec.kind==='export'){
+      state.profile||={format:'',res:'',rate:'',audioRate:''};const p=state.profile;
+      const sizeText=el(body,'p','','g7-profile-size');
+      const fields=[['format','Контейнер',[['','Избери'],['mp4','MP4 / H.264 (профил)'],['webm','WebM / VP8']]],['res','Резолюция',[['','Избери'],['360','640×360'],['720','1280×720'],['1080','1920×1080']]],['rate','Видео битрейт',[['','Избери'],['600','600 kbps'],['1600','1600 kbps'],['4000','4000 kbps']]],['audioRate','Аудио битрейт',[['','Избери'],['64','64 kbps'],['128','128 kbps']]]];
+      const size=()=>((Number(p.rate)+Number(p.audioRate))*(spec.duration||duration())/8000);
+      const refresh=()=>{sizeText.textContent=Object.values(p).every(Boolean)?'Оценка: '+size().toFixed(2)+' MB за '+(spec.duration||duration())+' s (приблизително).':'Настрой формат, резолюция и битрейти.';};
+      let output=null,viewed=false,url=null;let rec=null,stream=null,ac=null,raf=0;
+      function dispose(){cancelAnimationFrame(raf);if(rec?.state==='recording')try{rec.stop();}catch{}stream?.getTracks().forEach(t=>t.stop());ac?.close().catch(()=>{});ac=null;if(url){URL.revokeObjectURL(url);url=null;}}
+      fields.forEach(([k,label,opts])=>select(body,label,opts,p[k],v=>{p[k]=v;persist();refresh();viewed=false;output=null;feedback.textContent='';}));refresh();
+      const pError=()=>!matching(p,spec.expected)?'Провери контейнера, резолюцията и битрейтите по задание.':spec.limit&&size()>spec.limit?'Оценката надхвърля лимита.':null;
+      if(spec.kind==='profile'){
+        const f=field(body,'Изчислен размер (MB)',state.estimate??'');f.setAttribute('aria-label','Изчислен размер (MB)');f.oninput=()=>{state.estimate=f.value;persist();};
+        validate=()=>pError()||(!state.estimate||Math.abs(Number(String(state.estimate).replace(',','.'))-size())>.011?'Въведи изчисления размер в MB с точност до две цифри.':null);
+      }else{
+        if(!model){fail('Няма монтаж за експорт.');return;}
+        const screen=canvas(body);drawPreview=()=>paint(screen,0);drawPreview();
+        const player=el(body,'video');player.controls=true;player.style.cssText='max-width:100%;width:640px;display:none';player.setAttribute('aria-label','Експортиран видеофайл');
+        const info=el(body,'p','','g7-export-info');
+        player.ontimeupdate=()=>{if(output&&player.currentTime>.1)viewed=true;};
+        const exportButton=button(body,'Експортирай видео',async()=>{
+          if(busy||locked)return;const bad=pError()||modelError();if(bad){fail(bad);return;}
+          if(!window.MediaRecorder||!screen.captureStream){fail('Този браузър не поддържа запис. Използвай актуален Chrome/Edge.');return;}
+          const mime=['video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));
+          if(!mime){fail('Браузърът не поддържа WebM запис. Опитай Chrome/Edge.');return;}
+          busy=true;viewed=false;output=null;player.removeAttribute('src');player.style.display='none';info.textContent='';exportButton.disabled=true;panel.querySelectorAll('select').forEach(x=>x.disabled=true);feedback.textContent='Зареждане и запис…';
+          try{
+            await prepareAssets();
+            screen.width=640;screen.height=360;paint(screen,0);
+            stream=screen.captureStream(24);
+            const Audio=window.AudioContext||window.webkitAudioContext;
+            ac=new Audio();await ac.resume();const dest=ac.createMediaStreamDestination();dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+            const chunks=[];rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:Number(p.rate)*1000,audioBitsPerSecond:Number(p.audioRate)*1000});
+            rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+            rec.onerror=()=>{dispose();busy=false;exportButton.disabled=false;panel.querySelectorAll('select').forEach(x=>x.disabled=false);fail('Записът не успя. Опитай отново.');};
+            rec.onstop=()=>{
+              stream?.getTracks().forEach(t=>t.stop());ac?.close().catch(()=>{});ac=null;busy=false;exportButton.disabled=false;panel.querySelectorAll('select').forEach(x=>x.disabled=false);
+              if(!host.isConnected)return;
+              output=new Blob(chunks,{type:'video/webm'});if(!output.size){fail('Файлът е празен. Опитай отново.');return;}
+              if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(output);player.src=url;player.style.display='block';info.textContent='Готов WebM · 640×360 · '+(output.size/1024).toFixed(1)+' KB · '+duration()+' s. Пусни създадения файл.';
+              feedback.textContent='Експортът завърши. Провери възпроизвеждането.';
+            };
+            rec.start();scheduleSound(ac,dest);const start=performance.now();
+            const run=now=>{if(!host.isConnected){dispose();return;}const t=Math.min(duration(),(now-start)/1000);paint(screen,t);feedback.textContent='Запис: '+t.toFixed(1)+' / '+duration()+' s';if(t>=duration()){if(rec.state==='recording')rec.stop();}else raf=requestAnimationFrame(run);};raf=requestAnimationFrame(run);
+          }catch(e){dispose();busy=false;exportButton.disabled=false;panel.querySelectorAll('select').forEach(x=>x.disabled=false);fail('Записът не успя: '+e.message);}
+        });
+        const watch=new MutationObserver(()=>{if(!host.isConnected){dispose();watch.disconnect();}});watch.observe(document.body,{childList:true,subtree:true});
+        validate=()=>pError()||(busy?'Изчакай записа.':!output?'Първо експортирай действителния файл.':!viewed?'Пусни готовия видеофайл в плеъра.':null);
+      }
+    }
+    button(actions,'Провери монтажа',()=>{if(locked||busy)return;const bad=validate();if(bad)fail(bad);else lock();});
+  }
+
   function foundationMission(host,id,complete){
     const m=foundations[id], key=missionKey(id);
     let done=Number(retrieve(key,0));if(!Number.isInteger(done)||done<0||done>6)done=0;
     host.replaceChildren();
     el(host,'h2',m.name);el(host,'p',m.story);el(host,'p','6 етапа · 25–35 минути · работи внимателно и обяснявай решенията си.');
-    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(missionStorageKey(id,'doc-mission',i),null);save(missionStorageKey(id,'sheet-mission',i),null);save(missionStorageKey(id,'python-lab',i),null);save(missionStorageKey(id,'project-lab',i),null);save(missionStorageKey(id,'project-output',i),null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
+    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(missionStorageKey(id,'doc-mission',i),null);save(missionStorageKey(id,'sheet-mission',i),null);save(missionStorageKey(id,'python-lab',i),null);save(missionStorageKey(id,'project-lab',i),null);save(missionStorageKey(id,'project-output',i),null);save(missionStorageKey(id,'video-lab',i),null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
     const journal=el(host,'div','','lab-actions'), progress=el(host,'progress');progress.max=6;progress.style.width='100%';progress.setAttribute('aria-label','Напредък');
     const stageHost=el(host,'div');
     function draw(){
@@ -1334,7 +1554,7 @@
         const next=button(stageHost,'Продължи →',()=>{done++;save(key,done);draw();stageHost.scrollIntoView({block:'start'});});next.focus();
       };
       const practice=foundationLabs[id+'/'+done];
-      if(spec?.projectLab)projectMissionLab(tasks,id,done,spec,advance);else if(spec?.pythonLab)pythonMissionLab(tasks,id,done,spec,advance);else if(spec?.python)runPython(tasks,id+'/mission-python/'+done,[0,title,'python',theory,spec.task,spec.expected,'',{code:spec.code,input:spec.input}],advance,[spec.hint]);else if(spec?.sheet)sheetMissionLab(tasks,id,done,spec,advance);else if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
+      if(spec?.videoLab)videoMissionLab(tasks,id,done,spec,advance);else if(spec?.projectLab)projectMissionLab(tasks,id,done,spec,advance);else if(spec?.pythonLab)pythonMissionLab(tasks,id,done,spec,advance);else if(spec?.python)runPython(tasks,id+'/mission-python/'+done,[0,title,'python',theory,spec.task,spec.expected,'',{code:spec.code,input:spec.input}],advance,[spec.hint]);else if(spec?.sheet)sheetMissionLab(tasks,id,done,spec,advance);else if(spec)documentMissionLab(tasks,id,done,spec,advance);else if(practice)foundationPractice(tasks,id,done,practice,advance);else check(tasks,questions,advance);
     }
     draw();
   }
