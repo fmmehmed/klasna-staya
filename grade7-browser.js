@@ -596,7 +596,7 @@
     host.append(feedback);
   }
 
-  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions,grade7PythonMissions);
+  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions,grade7PythonMissions,grade7LoopMissions);
   const missionKey=id=>id+'/mission-v'+(foundations[id]?.version||1);
   const missionStorageKey=(id,kind,stage)=>id+'/'+kind+((foundations[id]?.version||1)>1?'-v'+foundations[id].version:'')+'/'+stage;
   foundationLabs['104/1']={kind:'settings'};
@@ -1030,6 +1030,43 @@
 
   // Оригиналните Python задачи имат отделни прогноза, свободно изпълнение и
   // проверка на един и същ ученически код с няколко независими набора от входове.
+  function pythonDrawing(host){
+    const panel=el(host,'section');
+    el(panel,'h4','Чертожник · изход от Python');
+    el(panel,'p','F число = линия напред; L число = завой наляво; R число = завой надясно.','game-help');
+    const canvas=el(panel,'canvas');canvas.width=640;canvas.height=360;
+    canvas.style.cssText='display:block;width:100%;max-width:640px;height:auto;background:#fff;border-radius:12px;border:1px solid #aeb8c9';
+    canvas.setAttribute('aria-label','Чертеж по изпълнения Python код');canvas.setAttribute('role','img');
+    const status=el(panel,'p','Изпълни кода, за да видиш чертежа.');status.setAttribute('aria-live','polite');status.className='g7-drawing-status';
+    const ctx=canvas.getContext('2d');
+    function clear(){ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);status.textContent='Изпълни кода, за да видиш чертежа.';}
+    function render(output,error){
+      clear();if(error){status.textContent='Поправи грешката в Python, за да се начертае фигурата.';return;}
+      let x=0,y=0,angle=0;const points=[[0,0]];
+      const lines=String(output??'').trim().split(/\r?\n/);
+      if(lines.length>250){status.textContent='Твърде много команди (до 250).';return;}
+      for(const line of lines){
+        const m=line.trim().match(/^([FLR])\s+(-?(?:\d+(?:\.\d*)?|\.\d+))$/);
+        if(!m||!Number.isFinite(+m[2])||Math.abs(+m[2])>100000){status.textContent='Невалидна команда: '+line.slice(0,60)+'. Изведи F, L или R и число на всеки ред.';return;}
+        const n=+m[2];if(m[1]==='F'){x+=n*Math.cos(angle*Math.PI/180);y+=n*Math.sin(angle*Math.PI/180);points.push([x,y]);}
+        else angle=(angle+(m[1]==='L'?n:-n))%360;
+      }
+      if(points.length===1){status.textContent='Няма начертани отсечки.';return;}
+      const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+      const w=canvas.width,h=canvas.height,scale=Math.min((w-74)/Math.max(maxX-minX,1),(h-74)/Math.max(maxY-minY,1));
+      const X=v=>w/2+(v-(minX+maxX)/2)*scale,Y=v=>h/2-(v-(minY+maxY)/2)*scale;
+      ctx.strokeStyle='#e3eaf3';ctx.lineWidth=1;
+      for(let i=20;i<w;i+=20){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,h);ctx.stroke();}
+      for(let i=20;i<h;i+=20){ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(w,i);ctx.stroke();}
+      ctx.strokeStyle='#20539d';ctx.lineWidth=4;ctx.lineJoin='round';ctx.lineCap='round';ctx.beginPath();points.forEach(([a,b],i)=>i?ctx.lineTo(X(a),Y(b)):ctx.moveTo(X(a),Y(b)));ctx.stroke();
+      ctx.fillStyle='#17834b';ctx.beginPath();ctx.arc(X(0),Y(0),7,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#a32b35';ctx.lineWidth=3;ctx.beginPath();ctx.arc(X(x),Y(y),10,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#26354c';ctx.font='14px sans-serif';ctx.fillText('● начало    ○ край',12,20);
+      const closed=Math.hypot(x,y)<1e-6,segments=points.length-1;
+      status.textContent='Отсечки: '+segments+' · '+(closed?'Затворен чертеж':'Отворен чертеж')+' · Размер: '+(maxX-minX).toFixed(1)+' × '+(maxY-minY).toFixed(1)+' единици.';
+    }
+    clear();return {clear,render};
+  }
   function pythonMissionLab(host,id,stage,spec,complete){
     const key=missionStorageKey(id,'python-lab',stage),predict=spec.kind==='predict';
     const sample=spec.sample;
@@ -1057,6 +1094,7 @@
     const actions=el(host,'div','','lab-actions');
     const feedback=el(host,'p');feedback.setAttribute('role','status');feedback.setAttribute('aria-live','polite');feedback.className='g7-lab-status';
     const output=el(host,'pre','','g7-output');output.setAttribute('aria-label','Изход от програмата');
+    const drawing=spec.drawing?pythonDrawing(host):null;
     const testReport=el(host,'section','','g7-python-tests');
     const normalize=s=>String(s??'').replace(/\r\n?/g,'\n').split('\n').map(x=>x.trimEnd()).join('\n').trimEnd();
     const matches=(a,b)=>normalize(a)===normalize(b);
@@ -1073,7 +1111,7 @@
     }
     function execute(inputs,onResults){
       if(active||locked)return;
-      output.textContent='';testReport.replaceChildren();feedback.textContent='Зареждане на Python и изпълнение…';setBusy(true);
+      output.textContent='';testReport.replaceChildren();drawing?.clear();feedback.textContent='Зареждане на Python и изпълнение…';setBusy(true);
       let worker;
       try{worker=new Worker(new URL('grade7-python-worker.js?v=20261221-multi',document.baseURI));}
       catch(e){setBusy(false);feedback.textContent='Python средата не се стартира. Опитай отново.';return;}
@@ -1098,16 +1136,16 @@
       verify=button(actions,'Провери прогнозата',()=>{
         if(!prediction.value.trim()){feedback.textContent='Първо запиши своята прогноза.';prediction.focus();return;}
         execute([sample.input],results=>{
-          const result=results[0];output.textContent=result.output||'(няма изход)';
+          const result=results[0];output.textContent=result.output||'(няма изход)';drawing?.render(result.output,result.error);
           if(result.error||!matches(result.output,sample.output)){feedback.textContent='Учебният пример не се изпълни правилно. Опитай отново.';if(result.error)output.textContent+='\n'+result.error;return;}
           if(matches(prediction.value,result.output))pass('Вярна прогноза! Кодът изведе точно предвидения резултат.');
           else feedback.textContent='Прогнозата се различава. Проследи редовете, сравни с изхода и поправи прогнозата си.';
         });
       });
-      reset=button(actions,'Изчисти прогнозата',()=>{prediction.value='';persist();feedback.textContent='';output.textContent='';});
+      reset=button(actions,'Изчисти прогнозата',()=>{prediction.value='';persist();feedback.textContent='';output.textContent='';drawing?.clear();});
     }else{
       run=button(actions,'Изпълни примера',()=>execute([input.value],results=>{
-        const res=results[0];output.textContent=(res.output||'(няма изход)')+(res.error?'\n'+res.error:'');
+        const res=results[0];output.textContent=(res.output||'(няма изход)')+(res.error?'\n'+res.error:'');drawing?.render(res.output,res.error);
         feedback.textContent=res.error?'Има грешка в кода. Прочети съобщението, поправи и опитай отново.':'Изпълнението приключи. Сравни резултата с условието. За напредък натисни „Провери с различни входове“.';
       }));
       verify=button(actions,'Провери с различни входове',()=>{
@@ -1124,12 +1162,12 @@
             el(details,'p','Очакван изход');el(details,'pre',t.output,'g7-output');
             el(details,'p','Твоят изход');el(details,'pre',(res.output||'(няма изход)')+(res.error?'\n'+res.error:''),'g7-output');
           });
-          output.textContent=results[0].output||'(няма изход)';
+          output.textContent=results[0].output||'(няма изход)';drawing?.render(results[0].output,results[0].error);
           if(ok===results.length)pass('Всички '+ok+' от '+results.length+' теста са верни. Можеш да продължиш!');
           else feedback.textContent='Верни тестове: '+ok+' от '+results.length+'. Прегледай входа и очаквания изход на грешния тест. Поправи кода и опитай отново.';
         });
       });
-      reset=button(actions,'Възстанови началния код',()=>{code.value=spec.code;input.value=sample.input;persist();feedback.textContent='Началният код е възстановен.';output.textContent='';testReport.replaceChildren();});
+      reset=button(actions,'Възстанови началния код',()=>{code.value=spec.code;input.value=sample.input;persist();feedback.textContent='Началният код е възстановен.';output.textContent='';testReport.replaceChildren();drawing?.clear();});
     }
     setBusy(false);
   }

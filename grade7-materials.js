@@ -51,7 +51,9 @@
   const pythonBookFiles={
     22:['75.py','92.py'],23:['73.py','84.py'],24:['77.py','79.py','84.py'],
     25:['73.py','79.py'],26:['75.py','82.py'],27:['90.py','91.txt','94.docx'],
-    28:['75.py','92.py','84.py']
+    28:['75.py','92.py','84.py'],
+    30:['80.py','88.py'],31:['78.py','83.py','86.py','93.py'],
+    32:['81.py','74.py'],33:['85.py','89.py','81.py'],34:['75.py','85.py','93.py']
   };
   function bookFiles(number,entry) {
     if(sheetBookFiles[number])return datasets.filter(x=>sheetBookFiles[number].includes(x.file));
