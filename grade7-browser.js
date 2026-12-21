@@ -35,21 +35,14 @@
     const filter = document.getElementById('unit-filter');
     const count = document.getElementById('topic-result-count');
     if (!results || !search || !filter) return;
-    const modeRow=el(count.parentElement,'div','','lab-actions');
-    count.before(modeRow);
-    const bookButton=button(modeRow,'По учебника',()=>switchMode('book'));
-    const planButton=button(modeRow,'По учебното разпределение (48 часа)',()=>switchMode('plan'));
-    let mode=retrieve('catalog-mode','book');
-    const planCatalog=grade7Lessons.map(([unit,title],i)=>[i+1,unit,title,grade7HourKind(i+1),i+1]).filter(x=>visible(x[0]));
-    function units(){return mode==='plan'?grade7Units:grade7BookUnits;}
-    function switchMode(value){mode=value;save('catalog-mode',mode);filter.replaceChildren(new Option('Всички раздели', ''), ...units().map((unit,i)=>new Option(unit,String(i))));bookButton.setAttribute('aria-pressed',String(mode==='book'));planButton.setAttribute('aria-pressed',String(mode==='plan'));bookButton.style.opacity=mode==='book'?'1':'.72';planButton.style.opacity=mode==='plan'?'1':'.72';draw();}
+    filter.replaceChildren(new Option('Всички раздели',''),...grade7BookUnits.map((unit,i)=>new Option(unit,String(i))));
     function draw() {
       results.replaceChildren();
       const words = clean(search.value).split(' ');
       let total = 0;
-      units().forEach((unit, index) => {
+      grade7BookUnits.forEach((unit, index) => {
         if (filter.value !== '' && Number(filter.value) !== index) return;
-        const rows = (mode==='plan'?planCatalog:grade7BookCatalog).filter(([number, group, title]) => group === index &&
+        const rows = grade7BookCatalog.filter(([number, group, title]) => group === index &&
             words.every(word => clean(number + ' ' + unit + ' ' + title).includes(word)));
         if (!rows.length) return;
         const section = el(results, 'section', '', 'topic-section');
@@ -57,19 +50,19 @@
         const list = el(section, 'div', '', 'topic-list');
         for (const [number,,title,kind,id] of rows) {
           const row = el(list, 'a', '', 'topic-row');
-          row.href = mode==='plan'?link(number):grade7BookLink(number);
+          row.href = grade7BookLink(number);
           el(row, 'span', String(number).padStart(2, '0'), 'topic-code');
           const titleBox=el(row,'span','','topic-title');
           el(titleBox,'strong',title);
           el(titleBox,'small',kind).style.display='block';
-          el(row, 'span', (foundations[id]?retrieve(id+'/mission-v1',0)===6:retrieve(id+'/passed',false)) ? '✓' : '→').setAttribute('aria-hidden', 'true');
+          el(row, 'span', (foundations[id]?retrieve(missionKey(id),0)===6:retrieve(id+'/passed',false)) ? '✓' : '→').setAttribute('aria-hidden', 'true');
         }
         total += rows.length;
       });
-      count.textContent = total ? 'Учебни часове: ' + total : 'Няма теми по тези критерии.';
+      count.textContent = total ? 'Теми по учебника: ' + total : 'Няма теми по тези критерии.';
     }
     search.oninput = filter.onchange = draw;
-    switchMode(mode);
+    draw();
     const previousMaterials = document.createElement('details');
     previousMaterials.className = 'topic-section study-extras';
     el(previousMaterials, 'summary', 'Предишни мисии и допълнителни материали');
@@ -603,12 +596,14 @@
     host.append(feedback);
   }
 
-  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions);
+  Object.assign(foundations,grade7DocumentMissions,grade7BookMissions,grade7SheetMissions,grade7AdvancedSheetMissions);
+  const missionKey=id=>id+'/mission-v'+(foundations[id]?.version||1);
+  const missionStorageKey=(id,kind,stage)=>id+'/'+kind+((foundations[id]?.version||1)>1?'-v'+foundations[id].version:'')+'/'+stage;
   foundationLabs['104/1']={kind:'settings'};
   foundationLabs['104/2']={kind:'scan'};
   // Учебен редактор на таблици. Всяка задача има независимо, локално състояние.
   function documentMissionLab(host,id,stage,spec,complete){
-    const key=id+'/doc-mission/'+stage;
+    const key=missionStorageKey(id,'doc-mission',stage);
     const cell=text=>({text,bg:'',bold:false,align:'left',border:false});
     const init=()=>spec.docs.map(d=>({title:d.title,rows:d.rows.map(row=>row.map(cell)),template:d.template||'plain',merged:d.merged||null,actions:[]}));
     let docs=retrieve(key,null) || init();
@@ -759,9 +754,9 @@
   // Малка учебна електронна таблица: само поддържаните в задачите операции.
   // Изразите се разчитат от ограничен анализатор; не се изпълнява произволен JS.
   function sheetMissionLab(host,id,stage,spec,complete){
-    const key=id+'/sheet-mission/'+stage, letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-    const initial=()=>({rows:structuredClone(spec.rows),styles:{},merged:[],names:{},actions:[]});
-    let model=retrieve(key,null)||initial(), clipboard=null, locked=false;
+    const key=missionStorageKey(id,'sheet-mission',stage), letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const initial=()=>({rows:structuredClone(spec.rows),styles:{},merged:[],names:{},actions:[],chart:null});
+    let model=retrieve(key,null)||initial(), clipboard=null, locked=false,chartReset=()=>{};
     const canonical=v=>String(v??'').trim().toUpperCase().replace(/\s/g,'');
     const parseRef=raw=>{const m=canonical(raw).match(/^\$?([A-Z])\$?([1-9]\d*)$/);return m?[Number(m[2])-1,letters.indexOf(m[1])]:null;};
     const addr=(r,c)=>letters[c]+(r+1);
@@ -826,7 +821,7 @@
           input.onfocus=()=>{selection.value=address;mark();};
           input.oninput=()=>{model.rows[r][c]=input.value;persist();refresh();};
         });
-      });mark();refresh();
+      });mark();refresh();highlightMatches();
     }
     function refresh(){
       table.querySelectorAll('output').forEach(out=>{
@@ -834,6 +829,7 @@
         const formatted=fmt==='decimal'&&Number.isFinite(n)?n.toFixed(2).replace('.',','):String(Math.round(n*1e8)/1e8);
         out.textContent=v.startsWith('=')?(Number.isFinite(n)?'= '+formatted:'Невалидна формула'):fmt==='decimal'&&v.trim()&&Number.isFinite(n)?formatted:'';
       });
+      if(model.chart){renderChart();if(chartView==='data'&&model.chart.sheet)chartPanel.hidden=true;}
     }
     function format(prop,val){const a=selected();if(!a.length)return;for(const cell of a){model.styles[cell]||={};model.styles[cell][prop]=val;}persist();draw();status.textContent='Приложено към '+canonical(selection.value)+'.';}
     if(spec.ops.includes('format')){
@@ -855,6 +851,154 @@
       const name=field(tools,'Име на областта');name.setAttribute('aria-label','Име на областта');name.parentElement.style.maxWidth='11rem';
       button(tools,'Именувай областта',()=>{const a=selected(),n=canonical(name.value);if(!a.length||!/^[_A-Z][_A-Z0-9]*$/.test(n)||parseRef(n)){status.textContent='Избери област и валидно име без интервали, например Prihodi.';return;}model.names[n]=canonical(selection.value);persist();status.textContent='Създадено име '+n+' за '+model.names[n]+'.';});
     }
+    // Сортиране на целите записи. Тук работим с области от обикновени данни,
+    // без изчислителни формули, за да не скриваме начина на пренасочване на адреси.
+    if(spec.ops.includes('sort')){
+      const sortPanel=el(host,'section','','g7-extra-controls');
+      el(sortPanel,'h4','Сортиране');
+      const row=el(sortPanel,'div','','lab-actions g7-mission-tools');
+      function choice(parent,label,options,initial){
+        const l=el(parent,'label',label,'g7-field g7-select-field');const s=el(l,'select');s.setAttribute('aria-label',label);
+        for(const [v,t] of options)s.append(new Option(t,v));s.value=initial;return s;
+      }
+      const cols=model.rows[0].map((x,i)=>[letters[i],letters[i]+' · '+x]);
+      const first=choice(row,'Първи критерий',cols,cols[0][0]);
+      const order=choice(row,'Посока',[['asc','Възходящо'],['desc','Низходящо']],'asc');
+      const second=choice(row,'Втори критерий',[['-','Без втори критерий'],...cols],'-');
+      const order2=choice(row,'Посока на втория',[['asc','Възходящо'],['desc','Низходящо']],'asc');
+      function compare(a,b){
+        if(a.trim()!==''&&b.trim()!==''&&Number.isFinite(numeric(a))&&Number.isFinite(numeric(b)))return numeric(a)-numeric(b);
+        return a.localeCompare(b,'bg',{numeric:true,sensitivity:'base'});
+      }
+      button(row,'Сортирай записите',()=>{
+        const a=selected();if(!a.length)return;const start=parseRef(a[0]),end=parseRef(a.at(-1));
+        if(start[0]===0||start[1]!==0||end[1]!==model.rows[0].length-1||start[0]===end[0]){status.textContent='Избери цели редове с данни (всички колони), без заглавния ред.';return;}
+        if(first.value===second.value){status.textContent='Вторият критерий трябва да е различен.';return;}
+        const items=model.rows.slice(start[0],end[0]+1).map((cells,i)=>({cells:cells.slice(),styles:cells.map((_,c)=>model.styles[addr(start[0]+i,c)]||null)}));
+        if(items.some(x=>x.cells.some(v=>v.startsWith('=')))){status.textContent='За тази тренировъчна подредба използвай само данни без формули.';return;}
+        const c=letters.indexOf(first.value),d=letters.indexOf(second.value);
+        items.sort((a,b)=>(order.value==='asc'?1:-1)*compare(a.cells[c],b.cells[c])||(d<0?0:(order2.value==='asc'?1:-1)*compare(a.cells[d],b.cells[d])));
+        items.forEach((item,i)=>{const r=start[0]+i;model.rows[r]=item.cells;item.styles.forEach((st,c)=>{const address=addr(r,c);if(st)model.styles[address]=st;else delete model.styles[address];});});
+        model.actions.push('sort:'+canonical(selection.value)+':'+first.value+':'+order.value+':'+second.value+(d<0?'':':'+order2.value));persist();draw();status.textContent='Подредени са '+items.length+' цели записа.';
+      });
+    }
+    let findMatches=[],matchIndex=0,searchState=null;
+    function highlightMatches(){
+      table.querySelectorAll('td[data-address]').forEach(td=>{const i=findMatches.indexOf(td.dataset.address);td.style.boxShadow=i<0?'':i===matchIndex?'inset 0 0 0 3px #f59e0b':'inset 0 0 0 2px #34d399';});
+    }
+    if(spec.ops.includes('find')){
+      const findPanel=el(host,'section','','g7-extra-controls');
+      el(findPanel,'h4','Търсене и замяна');
+      const row=el(findPanel,'div','','lab-actions g7-mission-tools');
+      const query=field(row,'Търси текст');query.setAttribute('aria-label','Търси текст');query.parentElement.style.maxWidth='11rem';
+      const replacement=field(row,'Замени с');replacement.setAttribute('aria-label','Замени с');replacement.parentElement.style.maxWidth='11rem';
+      const modeLabel=el(row,'label','Съвпадение','g7-field g7-select-field');const mode=el(modeLabel,'select');mode.setAttribute('aria-label','Съвпадение');
+      mode.append(new Option('Цяла клетка','exact'),new Option('Част от текст','contains'));
+      const found=findPanel.appendChild(document.createElement('p'));found.setAttribute('role','status');
+      const matches=(a,text,kind)=>a.filter(address=>{const v=raw(address);if(v.startsWith('='))return false;return kind==='exact'?clean(v)===clean(text):v.toLocaleLowerCase('bg').includes(text.toLocaleLowerCase('bg'));});
+      function show(){highlightMatches();found.textContent=findMatches.length?'Намерени: '+findMatches.length+' · текущо: '+findMatches[matchIndex]:'Няма съвпадения.';}
+      function replaceText(address){
+        const p=parseRef(address),old=raw(address),text=searchState.text;
+        if(searchState.kind==='exact'){model.rows[p[0]][p[1]]=replacement.value;return;}
+        const re=new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'giu');
+        model.rows[p[0]][p[1]]=old.replace(re,()=>replacement.value);
+      }
+      button(row,'Намери',()=>{
+        const a=selected(),text=query.value.trim();if(!a.length||!text){found.textContent='Избери област и въведи текст.';return;}
+        searchState={range:canonical(selection.value),cells:a,text,kind:mode.value};findMatches=matches(a,text,mode.value);matchIndex=0;
+        model.actions.push('find:'+searchState.range+':'+clean(text)+':'+mode.value+':'+findMatches.length);persist();show();
+      });
+      button(row,'Следващо съвпадение',()=>{if(!findMatches.length)return;matchIndex=(matchIndex+1)%findMatches.length;model.actions.push('next-match:'+findMatches[matchIndex]);persist();show();});
+      function replace(all){
+        if(!searchState||!findMatches.length||canonical(selection.value)!==searchState.range||query.value.trim()!==searchState.text||mode.value!==searchState.kind){found.textContent='Първо намери съвпаденията в посочената област.';return;}
+        const candidates=matches(searchState.cells,searchState.text,searchState.kind);
+        const targets=all?candidates:[findMatches[matchIndex]].filter(a=>candidates.includes(a));
+        if(!targets.length){found.textContent='Търси отново: данните са променени.';return;}
+        for(const a of targets)replaceText(a);
+        model.actions.push(all?'replace-all:'+searchState.range+':'+targets.length:'replace-one:'+targets[0]);
+        findMatches=matches(searchState.cells,searchState.text,searchState.kind);matchIndex=0;persist();draw();show();found.textContent='Заменени клетки: '+targets.length+' · оставащи съвпадения: '+findMatches.length;
+      }
+      button(row,'Замени текущото',()=>replace(false));button(row,'Замени всички',()=>replace(true));
+    }
+    let chartPanel=null,canvas=null,chartSummary=null,chartTabs=null,chartView='data';
+    const palette=['#38bdf8','#f59e0b','#4ade80','#c084fc','#fb7185','#5eead4','#a3e635','#60a5fa'];
+    function chartData(c){
+      const a=area(c.range);if(!a.length)return null;
+      const start=parseRef(a[0]),end=parseRef(a.at(-1));
+      if(end[0]-start[0]<1||end[1]-start[1]<1||end[0]-start[0]>8||end[1]-start[1]>4)return null;
+      const headings=[],categories=[],series=[];
+      for(let j=start[1]+1;j<=end[1];j++){headings.push(raw(addr(start[0],j)));series.push([]);}
+      for(let i=start[0]+1;i<=end[0];i++){
+        const label=raw(addr(i,start[1]));if(!label.trim())return null;categories.push(label);
+        for(let j=start[1]+1;j<=end[1];j++){const v=value(addr(i,j));if(!raw(addr(i,j)).trim()||!Number.isFinite(v)||v<0)return null;series[j-start[1]-1].push(v);}
+      }
+      return headings.every(h=>h.trim())?{headings,categories,series}:null;
+    }
+    function renderChart(){
+      if(!canvas||!model.chart)return;
+      const c=model.chart,d=chartData(c);chartPanel.hidden=false;
+      const width=Math.max(300,Math.min(680,Math.floor(chartPanel.clientWidth||680)));if(canvas.width!==width){canvas.width=width;canvas.height=width<500?310:390;}
+      const ctx=canvas.getContext('2d');const W=canvas.width,H=canvas.height;
+      ctx.fillStyle='#13233b';ctx.fillRect(0,0,W,H);ctx.fillStyle='#eaf0ff';ctx.font='600 '+(W<500?16:18)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c.title||'Диаграма',W/2,24,W-30);
+      if(!d){ctx.fillText('Провери данните в избрания диапазон.',W/2,H/2,W-30);chartSummary.textContent='Невалидни данни за диаграмата.';return;}
+      const {headings,categories,series}=d;
+      ctx.font='13px system-ui';
+      if(c.type==='pie'){
+        const total=series[0].reduce((a,b)=>a+b,0);if(!total||series.length!==1){chartSummary.textContent='Кръговата диаграма изисква една серия с положителна обща сума.';return;}
+        let angle=-Math.PI/2;const cx=c.legend?W*.38:W*.5,cy=H*.51,R=H*.35;
+        series[0].forEach((v,i)=>{const next=angle+v/total*Math.PI*2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,R,angle,next);ctx.closePath();ctx.fillStyle=palette[i%palette.length];ctx.fill();
+          if(c.labels&&v>0){const mid=(angle+next)/2;ctx.fillStyle='#09162b';ctx.font='bold 14px system-ui';ctx.fillText((v*100/total).toFixed(0)+'%',cx+Math.cos(mid)*R*.65,cy+Math.sin(mid)*R*.65);}angle=next;});
+        if(c.legend){ctx.font='14px system-ui';ctx.textAlign='left';categories.forEach((n,i)=>{const y=65+i*29;ctx.fillStyle=palette[i%palette.length];ctx.fillRect(W*.67,y-7,13,13);ctx.fillStyle='#eaf0ff';ctx.fillText(n,W*.67+20,y,W*.30-20);});}
+      } else {
+        const x=W<500?34:58,y=54,right=W-(W<500?10:24),bottom=H-78,w=right-x,h=bottom-y;
+        const max=c.max;ctx.lineWidth=1;ctx.font='12px system-ui';
+        for(let k=0;k<=4;k++){const yy=bottom-h*k/4;ctx.strokeStyle='#40516a';ctx.beginPath();ctx.moveTo(x,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillStyle='#d5def2';ctx.textAlign='right';ctx.fillText(String(max*k/4),x-7,yy);}
+        const spacing=w/categories.length;
+        const yFor=v=>bottom-h*Math.min(v,max)/max;
+        categories.forEach((n,i)=>{ctx.fillStyle='#eaf0ff';ctx.textAlign='center';ctx.fillText(n,x+spacing*(i+.5),bottom+16,spacing-6);});
+        series.forEach((vals,j)=>{
+          ctx.fillStyle=palette[j%palette.length];ctx.strokeStyle=palette[j%palette.length];
+          if(c.type==='bar'){const bw=spacing*.72/series.length;vals.forEach((v,i)=>{const bx=x+spacing*(i+.5)-spacing*.36+j*bw;ctx.fillStyle=palette[j%palette.length];ctx.fillRect(bx,yFor(v),bw-2,bottom-yFor(v));if(c.labels){ctx.fillStyle='#eaf0ff';ctx.textAlign='center';ctx.fillText(String(v),bx+(bw-2)/2,yFor(v)-9);}});}
+          else{ctx.lineWidth=3;ctx.beginPath();vals.forEach((v,i)=>{const px=x+spacing*(i+.5),py=yFor(v);i?ctx.lineTo(px,py):ctx.moveTo(px,py);});ctx.stroke();vals.forEach((v,i)=>{const px=x+spacing*(i+.5),py=yFor(v);ctx.fillStyle=palette[j%palette.length];ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);ctx.fill();if(c.labels){ctx.fillStyle='#eaf0ff';ctx.textAlign='center';ctx.fillText(String(v),px,py-10);}});}
+        });
+        if(c.legend){const step=(W-50)/headings.length;ctx.textAlign='left';headings.forEach((n,i)=>{const xx=25+i*step;ctx.fillStyle=palette[i%palette.length];ctx.fillRect(xx,H-21,13,13);ctx.fillStyle='#eaf0ff';ctx.fillText(n,xx+19,H-15,step-22);});}
+      }
+      chartSummary.textContent='Данни в диаграмата: '+categories.map((n,i)=>n+' — '+headings.map((h,j)=>h+': '+series[j][i]).join(', ')).join('; ')+'.'+(c.type!=='pie'&&Math.max(...series.flat())>c.max?' Внимание: скалата не побира всички стойности.':'');
+    }
+    if(spec.ops.includes('chart')){
+      const settings=el(host,'section','','g7-extra-controls');el(settings,'h4','Вмъкване и оформление на диаграма');
+      const row=el(settings,'div','','lab-actions g7-mission-tools');
+      const typeLabel=el(row,'label','Тип диаграма','g7-field g7-select-field'),type=el(typeLabel,'select');type.setAttribute('aria-label','Тип диаграма');
+      type.append(new Option('Избери тип',''),new Option('Стълбова','bar'),new Option('Линейна','line'),new Option('Кръгова','pie'));
+      const title=field(row,'Заглавие на диаграмата');title.setAttribute('aria-label','Заглавие на диаграмата');title.parentElement.style.maxWidth='20rem';
+      const scaleLabel=el(row,'label','Скала до','g7-field g7-select-field');const scale=el(scaleLabel,'select');scale.setAttribute('aria-label','Скала до');for(const n of [10,20,40,50,100])scale.append(new Option(String(n),String(n)));scale.value='20';
+      const cb=(label,checked)=>{const l=el(row,'label',label,'g7-field');const x=el(l,'input');x.type='checkbox';x.setAttribute('aria-label',label);x.checked=checked;return x;};
+      const legend=cb('Легенда',true),labels=cb('Означения',false);
+      chartTabs=el(settings,'div','','lab-actions');const dataTab=button(chartTabs,'Лист Данни',()=>switchSheet('data'));const graphTab=button(chartTabs,'Лист Диаграма',()=>switchSheet('chart'));
+      chartPanel=el(host,'section');chartPanel.hidden=true;canvas=el(chartPanel,'canvas');canvas.width=680;canvas.height=390;canvas.className='g7-canvas';canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Диаграма на избраните данни');chartSummary=el(chartPanel,'p');chartSummary.setAttribute('role','status');
+      if(typeof ResizeObserver!=='undefined'){const resize=new ResizeObserver(()=>{if(!chartPanel.isConnected){resize.disconnect();return;}if(!chartPanel.hidden&&model.chart&&Math.max(300,Math.min(680,Math.floor(chartPanel.clientWidth||680)))!==canvas.width)renderChart();});resize.observe(chartPanel);}
+      function switchSheet(to){
+        if(to==='chart'&&!model.chart?.sheet){status.textContent='Първо копирай диаграмата в отделен лист.';return;}
+        chartView=to;scroll.hidden=to==='chart';chartPanel.hidden=!model.chart||to==='data'&&model.chart.sheet;dataTab.setAttribute('aria-pressed',String(to==='data'));graphTab.setAttribute('aria-pressed',String(to==='chart'));
+        if(to==='chart'){model.actions.push('chart-view');persist();renderChart();}
+      }
+      function restoreFields(){const c=model.chart;type.value=c?.type||'';title.value=c?.title||'';scale.value=String(c?.max||20);legend.checked=c?.legend??true;labels.checked=c?.labels??false;scale.disabled=type.value==='pie';}
+      restoreFields();type.onchange=()=>{scale.disabled=type.value==='pie';};
+      button(row,'Създай / обнови диаграмата',()=>{
+        const c={type:type.value,range:canonical(selection.value),title:title.value.trim(),legend:legend.checked,labels:labels.checked,max:type.value==='pie'?20:Number(scale.value),sheet:false};
+        const d=chartData(c);if(!c.type||!c.title||!d||(c.type==='pie'&&(d.series.length!==1||!d.series[0].some(v=>v>0)))){status.textContent='Избери тип, въведи заглавие и избери валиден диапазон с категории и числа.';return;}
+        if(c.type!=='pie'&&Math.max(...d.series.flat())>c.max){status.textContent='Увеличи скалата, за да се виждат всички стойности.';return;}
+        model.chart=c;model.actions.push('chart-create');persist();switchSheet('data');renderChart();status.textContent='Диаграмата е създадена от '+c.range+'.';
+      });
+      button(row,'Копирай в отделен лист',()=>{
+        if(!model.chart){status.textContent='Първо създай диаграма.';return;}
+        model.chart.sheet=true;model.actions.push('chart-sheet');persist();switchSheet('data');status.textContent='Създаден е лист Диаграма. Отвори го от бутона.';
+      });
+      if(model.chart){switchSheet(model.chart.sheet?'chart':'data');renderChart();}else switchSheet('data');
+      // След възстановяване на задачата полетата и листът също се нулират.
+      chartReset=()=>{restoreFields();switchSheet('data');chartPanel.hidden=true;};
+    }
+
     function equivalent(actual,wanted){
       if(wanted.startsWith('='))return canonical(actual)===canonical(wanted);
       if(wanted.trim()!==''&&Number.isFinite(numeric(wanted)))return actual.trim()!==''&&numeric(actual)===numeric(wanted);
@@ -867,21 +1011,29 @@
       if(t.merged&&JSON.stringify(model.merged)!==JSON.stringify(t.merged))return 'Провери обединяването на клетките.';
       for(const [n,a] of Object.entries(t.names||{}))if(model.names[n]!==a)return 'Провери името и областта.';
       for(const [a,n] of Object.entries(t.values||{}))if(!Number.isFinite(value(a))||Math.abs(value(a)-n)>1e-8)return 'Провери резултата в '+a+'.';
-      if((t.actions||[]).some(a=>!model.actions.includes(a)))return 'Използвай посочените команди за копиране и поставяне.';
+      if(t.chart){
+        const c=model.chart;if(!c)return 'Създай диаграма.';
+        for(const [prop,v] of Object.entries(t.chart)){
+          if(prop==='title'?clean(c[prop])!==clean(v):c[prop]!==v)return 'Провери '+({type:'типа на диаграмата',range:'диапазона на данните',title:'заглавието',legend:'легендата',max:'скалата',labels:'означенията',sheet:'отделния лист'}[prop]||prop)+'.';
+        }
+        if(!chartData(c))return 'Провери числата в диапазона.';
+      }
+      if((t.actions||[]).some(a=>!model.actions.includes(a)))return 'Използвай посочените команди, не само редакция на стойности.';
       return '';
     }
-    button(actions,'Възстанови задачата',()=>{if(!locked&&confirm('Да възстановим ли началната таблица?')){model=initial();clipboard=null;selection.value='A1';persist();feedback.textContent='';draw();}});
+    host.append(actions,feedback);
+    button(actions,'Възстанови задачата',()=>{if(!locked&&confirm('Да възстановим ли началната таблица?')){model=initial();clipboard=null;selection.value='A1';findMatches=[];matchIndex=0;searchState=null;chartReset();persist();feedback.textContent='';draw();}});
     button(actions,'Провери задачата',()=>{if(locked)return;const error=validate();feedback.textContent=error||'Вярно решение. Можеш да продължиш!';if(error)return;locked=true;host.querySelectorAll('button,input,textarea,select').forEach(x=>x.disabled=true);complete();});
-    el(host,'small','Учебен симулатор: работи с числа, текст, посочените формули, формат, адреси и области. Не е пълна електронна таблица.');
+    el(host,'small','Учебен симулатор за посочените операции. Не е пълна електронна таблица.');
     draw();
   }
 
   function foundationMission(host,id,complete){
-    const m=foundations[id], key=id+'/mission-v1';
+    const m=foundations[id], key=missionKey(id);
     let done=Number(retrieve(key,0));if(!Number.isInteger(done)||done<0||done>6)done=0;
     host.replaceChildren();
-    el(host,'h2',m.name);el(host,'p',m.story);el(host,'p',id>=100?'6 етапа · работи внимателно и обяснявай решенията си.':'6 етапа · 25–35 минути · работи внимателно и обяснявай решенията си.');
-    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(id+'/doc-mission/'+i,null);save(id+'/sheet-mission/'+i,null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
+    el(host,'h2',m.name);el(host,'p',m.story);el(host,'p','6 етапа · 25–35 минути · работи внимателно и обяснявай решенията си.');
+    const reset=button(host,'Започни отначало',()=>{if(confirm('Да изчистим ли напредъка за тази мисия?')){done=0;save(key,0);save(id+'/passed',false);for(let i=0;i<6;i++){save(missionStorageKey(id,'doc-mission',i),null);save(missionStorageKey(id,'sheet-mission',i),null);save(id+'/foundation-lab/'+i,null);save(id+'/mission-python/'+i+'/code',null);save(id+'/mission-python/'+i+'/stdin',null);}location.reload();}});
     const journal=el(host,'div','','lab-actions'), progress=el(host,'progress');progress.max=6;progress.style.width='100%';progress.setAttribute('aria-label','Напредък');
     const stageHost=el(host,'div');
     function draw(){
@@ -909,7 +1061,7 @@
     document.body.classList.remove('lesson-focus');
     main.replaceChildren();
     const tools=el(main,'div','','lab-actions');
-    const back=el(tools,'a','← Всички уроци за 7. клас');back.href='#7';back.addEventListener('click',()=>save('catalog-mode',book?'book':'plan'));
+    const back=el(tools,'a','← Всички уроци за 7. клас');back.href='#7';
     const fullscreen=button(tools,'Цял екран',()=>{
       const active=main.classList.toggle('quest-expanded');
       document.body.classList.toggle('lesson-focus',active);

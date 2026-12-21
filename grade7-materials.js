@@ -37,13 +37,31 @@
     }
   }
 
-  function attach(id) {
-    const items = id ? datasets.filter(entry => entry.lessons.includes(id)) : datasets;
+  // Номерата на папките от стария комплект не са номерата на новия учебник.
+  // В раздела по електронни таблици свързваме по тема и съдържание; старите
+  // адреси продължават да използват оригиналните вътрешни идентификатори.
+  const sheetBookFiles={
+    11:['54.xlsx','55.xlsx'],12:['56.xlsx','57.xlsx'],
+    13:['60.xlsx','55.xlsx','61.xlsx'],14:['58.xlsx','59.xlsx','62.xlsx'],
+    15:['58.xlsx','59.xlsx','62.xlsx'],16:['61.xlsx','62.xlsx','60.xlsx'],
+    17:['65.xlsx','66.xlsx','67.xlsx'],18:['68.xlsx','69.xlsx'],
+    19:['70.xlsx','71.xlsx'],20:['71.xlsx','72.docx','53.docx']
+  };
+  function bookFiles(number,entry) {
+    if(sheetBookFiles[number])return datasets.filter(x=>sheetBookFiles[number].includes(x.file));
+    if(number===3||number===4)return datasets.filter(x=>x.folder==='42'||['107.jpg','108.jpg'].includes(x.file));
+    if(number===10)return datasets.filter(x=>['9','10','11'].includes(x.folder)&&x.file.endsWith('.docx'));
+    if(number===41)return datasets.filter(x=>x.folder==='43'||(x.folder==='41'&&!['107.jpg','108.jpg'].includes(x.file)));
+    return entry[4]<100?datasets.filter(x=>x.lessons.includes(entry[4])):[];
+  }
+  function attach(id,bookNumber=null) {
+    const entry=bookNumber?grade7BookByNumber.get(bookNumber):null;
+    const items = entry?bookFiles(bookNumber,entry):id?datasets.filter(entry=>entry.lessons.includes(id)):datasets;
     if (!items.length) return;
     const main = document.getElementById('main');
     const section = document.createElement('details');
     section.className = 'topic-content study-extras g7-textbook-files';
-    add(section, 'summary', 'Работни файлове · ' + items.length);
+    add(section, 'summary', 'Работни файлове (по желание) · ' + items.length);
     const folders = [...new Set(items.map(entry => entry.folder))];
     folders.sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
     fileList(section, folders.flatMap(folder => items.filter(entry => entry.folder === folder)));
@@ -75,7 +93,7 @@
     const match=location.hash.match(/^#lesson-7-(\d+)$/);
     if (match) attach(Number(match[1]));
     const bookMatch=location.hash.match(/^#textbook-7-(\d+)$/);
-    if(bookMatch){const entry=grade7BookByNumber.get(Number(bookMatch[1]));if(entry&&entry[4]<100)attach(entry[4]);}
+    if(bookMatch){const entry=grade7BookByNumber.get(Number(bookMatch[1]));if(entry)attach(entry[4],Number(bookMatch[1]));}
     if (location.hash === '#7') attach();
   };
   render();
